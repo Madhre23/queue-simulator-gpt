@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Customer Queue Simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f7;color:#18263b;font:15px system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:30px 18px}header{background:#173454;color:white;padding:26px;border-radius:12px}h1{margin:0 0 8px}h2{font-size:19px;margin:0 0 16px}p{line-height:1.5}section{background:white;padding:22px;border-radius:12px;margin-top:18px;box-shadow:0 2px 8px #18263b0a}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}label{display:block;font-weight:600}input[type=number]{width:100%;padding:10px;border:1px solid #b8c5d4;border-radius:6px;margin-top:6px;font:inherit}button{padding:10px 18px;border:0;border-radius:6px;background:#1764a0;color:white;font:inherit;font-weight:600;cursor:pointer;margin:12px 8px 0 0}button.secondary{background:#e4ebf3;color:#173454}.metric{background:#f1f5fa;padding:15px;border-radius:8px}.metric strong{display:block;font-size:25px;margin-top:6px}.muted{color:#53657b;font-size:13px}#message{color:#9a4d00}#queue{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:52px}.person{background:#dbeafe;color:#174b80;border-radius:6px;padding:9px}.server{background:#d1fae5;color:#065f46;padding:12px;border-radius:7px;font-weight:bold}input[type=range]{width:100%}.scroll{overflow:auto;max-height:360px}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}th,td{padding:10px;border-bottom:1px solid #e2e8f0}th{background:#eaf0f7;position:sticky;top:0}footer{text-align:center;margin:22px;color:#53657b}
+</style></head><body><main><header><h1>Customer Queue Simulator</h1><div>M/M/1 · Single server · First Come, First Served</div><p>Gursimarjot Madhre &amp; MD Uddin</p></header>
+<section><h2>Simulation settings</h2><form id="settings"><div class="grid"><label>Arrival rate (customers/hour)<input id="arrival" type="number" min="0.1" max="1000" step="0.1" value="6" required></label><label>Service rate (customers/hour)<input id="service" type="number" min="0.1" max="1000" step="0.1" value="10" required></label><label>Number of customers<input id="count" type="number" min="1" max="10000" step="1" value="100" required></label></div><button type="submit">Run simulation</button><button type="button" class="secondary" id="reset">Reset</button></form><p id="message" role="status"></p></section>
+<section><h2>Simulation results</h2><div class="grid"><div class="metric">Average waiting time<strong id="wait">—</strong><span class="muted">minutes</span></div><div class="metric">Average time in system<strong id="system">—</strong><span class="muted">minutes</span></div><div class="metric">Average queue length<strong id="length">—</strong><span class="muted">customers</span></div><div class="metric">Server utilization<strong id="util">—</strong><span class="muted">percent of simulated time</span></div></div><p class="muted" id="summary">Run a simulation to see results.</p></section>
+<section><h2>Queue visualization</h2><p class="muted">Move the slider to inspect the queue after each event.</p><input aria-label="Simulation event" id="timeline" type="range" min="0" max="0" value="0" disabled><p id="eventInfo">No events yet.</p><div id="queue"></div><p id="server" class="server">Server: Idle</p></section>
+<section><h2>Event log</h2><div class="scroll"><table><thead><tr><th>Event</th><th>Time (min)</th><th>Type</th><th>Customer</th><th>Waiting</th><th>In service</th></tr></thead><tbody id="log"></tbody></table></div></section><footer>Discrete-event simulation · GPT-generated application</footer></main>
+<script>
+const $ = id => document.getElementById(id);
+let events = [], customers = [];
+// Exponential random times, converted from hours to minutes.
+function exponential(rate, random = Math.random) {
+  return -Math.log(1 - random()) * 60 / rate;
+}
+function simulate(arrivalRate, serviceRate, count, random = Math.random) {
+  let arrival = 0, previousDeparture = 0, totalWait = 0, totalSystem = 0, busy = 0;
+  const people = [], log = [];
+  // A customer starts service when they arrive or the previous customer leaves.
+  for (let id = 1; id <= count; id++) {
+    arrival += exponential(arrivalRate, random);
+    const service = exponential(serviceRate, random);
+    const start = Math.max(arrival, previousDeparture);
+    const departure = start + service;
+    totalWait += start - arrival;
+    totalSystem += departure - arrival;
+    busy += service;
+    people.push({id, arrival, start, departure});
+    log.push({time:arrival,type:'Arrival',id}, {time:departure,type:'Departure',id});
+    previousDeparture = departure;
+  }
+  // Sort the future event list. Departures free the server before new arrivals.
+  log.sort((a,b)=>a.time-b.time || (a.id===b.id ? (a.type==='Arrival'?-1:1) : (a.type===b.type?a.id-b.id:a.type==='Departure'?-1:1)));
+  let arrived=0, departed=0;
+  for (const event of log) {
+    if(event.type==='Arrival') arrived++; else departed++;
+    event.inService = arrived>departed ? departed+1 : null;
+    event.waiting = Math.max(0,arrived-departed-1);
+  }
+  // Queue length is time-weighted: total waiting time divided by elapsed time.
+  return {people,log,wait:totalWait/count,system:totalSystem/count,length:totalWait/previousDeparture,util:100*busy/previousDeparture,duration:previousDeparture};
+}
+function renderEvent(){
+  const index=Number($('timeline').value), event=events[index];
+  $('queue').replaceChildren();
+  if(!event){$('eventInfo').textContent='No events yet.';$('server').textContent='Server: Idle';return;}
+  $('eventInfo').textContent=`Event ${index+1} of ${events.length} · ${event.time.toFixed(2)} min · Customer ${event.id} ${event.type.toLowerCase()} · ${event.waiting} waiting`;
+  for(let i=0;i<Math.min(event.waiting,20);i++){
+    const person=document.createElement('span');person.className='person';person.textContent='C'+(event.inService+i+1);$('queue').append(person);
+  }
+  if(event.waiting>20) $('queue').append(`+ ${event.waiting-20} more`);
+  if(!event.waiting) $('queue').textContent='No customers waiting';
+  $('server').textContent=event.inService?'Server: Serving customer '+event.inService:'Server: Idle';
+}
+$('settings').addEventListener('submit',e=>{
+  e.preventDefault();
+  const a=Number($('arrival').value),s=Number($('service').value),n=Number($('count').value);
+  if(!Number.isFinite(a)||!Number.isFinite(s)||a<=0||s<=0||!Number.isInteger(n)||n<1||n>10000)return;
+  const result=simulate(a,s,n);events=result.log;customers=result.people;
+  for(const key of ['wait','system','length','util']) $(key).textContent=result[key].toFixed(2);
+  $('message').textContent=a>=s?'Warning: arrival rate is at least the service rate. No stable long-run queue exists; finite simulation results are still shown.':'';
+  $('summary').textContent=`${n} customers served in ${result.duration.toFixed(2)} minutes. Results vary each run because arrivals and service times are random.`;
+  $('log').innerHTML=events.map((e,i)=>`<tr><td>${i+1}</td><td>${e.time.toFixed(2)}</td><td>${e.type}</td><td>${e.id}</td><td>${e.waiting}</td><td>${e.inService??'Idle'}</td></tr>`).join('');
+  $('timeline').max=events.length-1;$('timeline').value=0;$('timeline').disabled=false;renderEvent();
+});
+$('timeline').addEventListener('input',renderEvent);
+$('reset').addEventListener('click',()=>{
+  $('settings').reset();events=[];customers=[];for(const key of ['wait','system','length','util'])$(key).textContent='—';
+  $('message').textContent='';$('summary').textContent='Run a simulation to see results.';$('log').replaceChildren();$('timeline').value=0;$('timeline').max=0;$('timeline').disabled=true;renderEvent();
+});
+</script></body></html>
