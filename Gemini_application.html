@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Queue Simulator — M/M/1 FCFS</title>
+  <style>
+    /* ==========================================================================
+       CSS VARIABLES & THEME DEFINITIONS
+       ========================================================================== */
+    :root {
+      --bg-page: #f4f7fb;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+      --secondary: #475569;
+      --secondary-hover: #334155;
+      --success: #059669;
+      --success-bg: #ecfdf5;
+      --warning-border: #f59e0b;
+      --warning-bg: #fffbeb;
+      --warning-text: #92400e;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --border: #e2e8f0;
+      --radius: 12px;
+      --shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Reset and base typography */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding-bottom: 3rem;
+    }
+
+    /* ==========================================================================
+       HEADER & ATTRIBUTION BANNER
+       ========================================================================== */
+    header {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+      color: #ffffff;
+      padding: 1.75rem 1.5rem;
+      box-shadow: 0 4px 14px rgba(30, 58, 138, 0.2);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .title-group h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      font-size: 0.95rem;
+      color: #dbeafe;
+      margin-top: 0.25rem;
+    }
+
+    .meta-badges {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* ==========================================================================
+       LAYOUT & CARDS
+       ========================================================================== */
+    main {
+      max-width: 1200px;
+      margin: 1.75rem auto 0;
+      padding: 0 1.25rem;
+      display: grid;
+      gap: 1.5rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.15rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .card-subtitle {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       CONTROLS & INPUT FORM
+       ========================================================================== */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .form-group label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .form-group small {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.95rem;
+      font-family: var(--font-mono);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .button-group {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 0.65rem 1.2rem;
+      border-radius: 8px;
+      border: none;
+      transition: background-color 0.18s, transform 0.1s;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #cbd5e1;
+    }
+
+    .btn-outline {
+      background: #ffffff;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+      padding: 0.45rem 0.9rem;
+      font-size: 0.85rem;
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--primary-light);
+    }
+
+    /* ==========================================================================
+       ALERT / WARNING BANNERS
+       ========================================================================== */
+    .alert {
+      margin-top: 1rem;
+      padding: 0.9rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+      align-items: flex-start;
+      gap: 0.65rem;
+    }
+
+    .alert.visible {
+      display: flex;
+    }
+
+    .alert-warning {
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      color: var(--warning-text);
+    }
+
+    .alert-danger {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger);
+      color: var(--danger);
+    }
+
+    /* ==========================================================================
+       VISUAL QUEUE STAGE
+       ========================================================================== */
+    .playback-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-left: 0.4rem;
+    }
+
+    .speed-control select {
+      padding: 0.35rem 0.5rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      background: var(--bg-subtle);
+    }
+
+    .stage-status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.875rem;
+      gap: 0.75rem;
+    }
+
+    .stage-status-bar span strong {
+      font-family: var(--font-mono);
+      color: var(--primary);
+    }
+
+    .queue-stage {
+      display: grid;
+      grid-template-columns: 150px 1fr 190px 150px;
+      gap: 1rem;
+      align-items: center;
+      background: #f8fafc;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 1.5rem 1rem;
+      min-height: 170px;
+      overflow-x: auto;
+    }
+
+    @media (max-width: 860px) {
+      .queue-stage {
+        grid-template-columns: 1fr;
+        text-align: center;
+      }
+    }
+
+    .stage-node {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem;
+      text-align: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    .stage-node-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+
+    .stage-node-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    /* Waiting line area */
+    .queue-lane {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem;
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .queue-lane-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .queue-slots {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      min-height: 48px;
+      padding: 0.35rem;
+      background: var(--bg-subtle);
+      border-radius: 8px;
+    }
+
+    .cust-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 42px;
+      height: 36px;
+      padding: 0 0.55rem;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);
+      animation: popIn 0.2s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.8); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .empty-queue-text {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-style: italic;
+      padding-left: 0.35rem;
+    }
+
+    /* Single server box states */
+    .server-box {
+      border: 2px solid var(--border);
+      transition: all 0.25s ease;
+    }
+
+    .server-box.idle {
+      border-color: #cbd5e1;
+      background: #ffffff;
+    }
+
+    .server-box.busy {
+      border-color: var(--success);
+      background: var(--success-bg);
+    }
+
+    .server-pill {
+      display: inline-block;
+      margin-top: 0.35rem;
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .server-box.idle .server-pill {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .server-box.busy .server-pill {
+      background: var(--success);
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       PERFORMANCE METRICS CARDS
+       ========================================================================== */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1rem;
+    }
+
+    .metric-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem;
+    }
+
+    .metric-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .metric-value {
+      font-size: 1.65rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: var(--primary);
+    }
+
+    .metric-theory {
+      margin-top: 0.4rem;
+      font-size: 0.8rem;
+      color: var(--secondary);
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 0.35rem;
+    }
+
+    /* ==========================================================================
+       EVENT LOG & CUSTOMER DATA TABS + TABLE
+       ========================================================================== */
+    .tab-buttons {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .tab-btn {
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.9rem;
+      font-size: 0.85rem;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .table-wrapper {
+      max-height: 410px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      text-align: left;
+    }
+
+    thead {
+      position: sticky;
+      top: 0;
+      background: #f1f5f9;
+      z-index: 1;
+    }
+
+    th, td {
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      font-weight: 700;
+      color: var(--text-main);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    tbody tr:hover {
+      background-color: #f8fafc;
+    }
+
+    tbody tr.highlight-row {
+      background-color: #eff6ff;
+    }
+
+    .num {
+      font-family: var(--font-mono);
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .tag-arrival {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .tag-departure {
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .tag-busy {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .tag-idle {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    footer {
+      max-width: 1200px;
+      margin: 2rem auto 0;
+      padding: 0 1.25rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       HEADER SECTION: TITLE, TEAM MEMBERS, AND ATTRIBUTION
+       ======================================================================== -->
+  <header>
+    <div class="header-inner">
+      <div class="title-group">
+        <h1>Customer Queue Simulator</h1>
+        <p>M/M/1 Single-Server Discrete-Event Queue Simulation (FCFS Discipline)</p>
+      </div>
+      <div class="meta-badges">
+        <span class="badge"><strong>Team:</strong> Gursimarjot Madhre &amp; MD Uddin</span>
+        <span class="badge">Generated using Gemini</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ======================================================================
+         1. SIMULATION PARAMETERS & CONTROLS CARD
+         ====================================================================== -->
+    <section class="card" aria-labelledby="params-heading">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" id="params-heading">Simulation Parameters</h2>
+          <p class="card-subtitle">Configure arrival rate (&lambda;), service rate (&mu;), and customer count (N)</p>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="form-group">
+          <label for="arrivalRate">Arrival Rate (&lambda;)</label>
+          <input type="number" id="arrivalRate" value="3.0" step="0.1" min="0.01" />
+          <small>Average customers arriving per unit time</small>
+        </div>
+
+        <div class="form-group">
+          <label for="serviceRate">Service Rate (&mu;)</label>
+          <input type="number" id="serviceRate" value="4.0" step="0.1" min="0.01" />
+          <small>Average customers served per unit time</small>
+        </div>
+
+        <div class="form-group">
+          <label for="numCustomers">Number of Customers (N)</label>
+          <input type="number" id="numCustomers" value="15" step="1" min="1" max="200" />
+          <small>Total customers to simulate (1 – 200)</small>
+        </div>
+
+        <div class="button-group">
+          <button type="button" id="runBtn" class="btn-primary">Run Simulation</button>
+          <button type="button" id="resetBtn" class="btn-secondary">Reset</button>
+        </div>
+      </div>
+
+      <!-- Warning when lambda >= mu (Traffic intensity rho >= 1) -->
+      <div id="stabilityWarning" class="alert alert-warning" role="alert">
+        <span>&#9888;&#65039;</span>
+        <div>
+          <strong>Unstable Queue Warning (&lambda; &ge; &mu;):</strong>
+          The arrival rate is greater than or equal to the service rate (traffic intensity &rho; = &lambda;/&mu; &ge; 1).
+          In theory, the queue will grow without bound over time and no steady state exists. You may still run the finite-customer simulation below.
+        </div>
+      </div>
+
+      <!-- Validation error banner for invalid numbers -->
+      <div id="validationError" class="alert alert-danger" role="alert">
+        <span>&#10060;</span>
+        <div id="validationMessage">Please enter valid positive numbers.</div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         2. VISUAL QUEUE REPRESENTATION & STEP-BY-STEP PLAYBACK
+         ====================================================================== -->
+    <section class="card" aria-labelledby="visual-heading">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" id="visual-heading">Visual Queue Representation (FCFS)</h2>
+          <p class="card-subtitle">Watch customers arrive, wait in the FCFS line, receive service, and depart</p>
+        </div>
+
+        <div class="playback-toolbar">
+          <button type="button" id="playBtn" class="btn-outline" disabled>Play Step-by-Step</button>
+          <button type="button" id="pauseBtn" class="btn-outline" disabled>Pause</button>
+          <button type="button" id="nextEventBtn" class="btn-outline" disabled>Next Event &rarr;</button>
+          <div class="speed-control">
+            <label for="speedSelect">Speed:</label>
+            <select id="speedSelect">
+              <option value="1000">1x</option>
+              <option value="500" selected>2x</option>
+              <option value="200">5x</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live clock and event status bar -->
+      <div class="stage-status-bar">
+        <span>Simulation Clock: <strong id="clockDisplay">0.00</strong></span>
+        <span>Event Progress: <strong id="stepDisplay">0 / 0</strong></span>
+        <span>Last Event: <strong id="lastEventDisplay">Ready — Click Run Simulation</strong></span>
+      </div>
+
+      <!-- 4-Stage Horizontal Queue Diagram -->
+      <div class="queue-stage">
+        <!-- Stage 1: Arrival Source -->
+        <div class="stage-node">
+          <div class="stage-node-title">Arrival Source</div>
+          <div class="stage-node-value" id="arrivedCount">0 / 0</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">Arrived so far</div>
+        </div>
+
+        <!-- Stage 2: FCFS Waiting Line -->
+        <div class="queue-lane">
+          <div class="queue-lane-header">
+            <span>Waiting Queue (FCFS) &rarr; Head at Right</span>
+            <span>In Line: <strong id="queueLengthBadge">0</strong></span>
+          </div>
+          <div class="queue-slots" id="queueSlots">
+            <span class="empty-queue-text">Queue is currently empty</span>
+          </div>
+        </div>
+
+        <!-- Stage 3: Single Server -->
+        <div class="stage-node server-box idle" id="serverBox">
+          <div class="stage-node-title">Single Server</div>
+          <div class="stage-node-value" id="serverCustomer">None</div>
+          <span class="server-pill" id="serverStatusPill">IDLE</span>
+        </div>
+
+        <!-- Stage 4: Completed Departures -->
+        <div class="stage-node">
+          <div class="stage-node-title">Departed</div>
+          <div class="stage-node-value" id="departedCount">0</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">Service completed</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         3. SIMULATION PERFORMANCE METRICS
+         ====================================================================== -->
+    <section class="card" aria-labelledby="metrics-heading">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" id="metrics-heading">Performance Metrics (Simulated vs. Theoretical M/M/1)</h2>
+          <p class="card-subtitle">Empirical results computed across the simulated horizon alongside steady-state formulas</p>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Average Waiting Time in Queue (W<sub>q</sub>)</div>
+          <div class="metric-value" id="metricWq">—</div>
+          <div class="metric-theory" id="theoryWq">Theoretical: &lambda; / [&mu;(&mu; &minus; &lambda;)]</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Average Time in System (W)</div>
+          <div class="metric-value" id="metricW">—</div>
+          <div class="metric-theory" id="theoryW">Theoretical: 1 / (&mu; &minus; &lambda;)</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Average Queue Length (L<sub>q</sub>)</div>
+          <div class="metric-value" id="metricLq">—</div>
+          <div class="metric-theory" id="theoryLq">Theoretical: &lambda;&sup2; / [&mu;(&mu; &minus; &lambda;)]</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">Server Utilization (&rho;)</div>
+          <div class="metric-value" id="metricUtil">—</div>
+          <div class="metric-theory" id="theoryUtil">Theoretical: &lambda; / &mu;</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         4. DISCRETE EVENT TABLE & CUSTOMER DATA TABLE
+         ====================================================================== -->
+    <section class="card" aria-labelledby="table-heading">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" id="table-heading">Simulation Event &amp; Customer Logs</h2>
+          <p class="card-subtitle">Inspect chronological Arrival/Departure events or individual customer timestamps</p>
+        </div>
+
+        <div class="tab-buttons" role="tablist">
+          <button type="button" id="tabEventsBtn" class="tab-btn active" role="tab" aria-selected="true">
+            Discrete Event Log (Arrivals &amp; Departures)
+          </button>
+          <button type="button" id="tabCustomersBtn" class="tab-btn" role="tab" aria-selected="false">
+            Customer Summary Table
+          </button>
+        </div>
+      </div>
+
+      <!-- View A: Chronological Event Log (Arrivals and Departures) -->
+      <div id="eventsTableWrapper" class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Event #</th>
+              <th>Clock Time</th>
+              <th>Event Type</th>
+              <th>Customer ID</th>
+              <th>Queue Length After</th>
+              <th>Server Status</th>
+              <th>Customer in Service</th>
+            </tr>
+          </thead>
+          <tbody id="eventsTableBody">
+            <tr>
+              <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+                Click <strong>Run Simulation</strong> to generate discrete arrival and departure events.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- View B: Per-Customer Metrics Table -->
+      <div id="customersTableWrapper" class="table-wrapper" style="display: none;">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer ID</th>
+              <th>Interarrival Time</th>
+              <th>Arrival Time</th>
+              <th>Service Start</th>
+              <th>Service Duration</th>
+              <th>Departure Time</th>
+              <th>Waiting Time (W<sub>q</sub>)</th>
+              <th>Time in System (W)</th>
+            </tr>
+          </thead>
+          <tbody id="customersTableBody">
+            <tr>
+              <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+                Click <strong>Run Simulation</strong> to generate customer records.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Customer Queue Simulator (M/M/1 FCFS) &bull; Developed by Gursimarjot Madhre and MD Uddin &bull; Generated using Gemini
+  </footer>
+
+  <!-- ========================================================================
+       JAVASCRIPT: M/M/1 DISCRETE-EVENT SIMULATION ENGINE & UI CONTROLLER
+       ======================================================================== -->
+  <script>
+    /**
+     * Global state holding the current simulation results and playback cursor.
+     */
+    const simState = {
+      customers: [],      // Array of customer records (1..N)
+      events: [],         // Chronologically sorted Arrival & Departure events (2N events)
+      currentEventIdx: 0, // Current event index displayed in the visual stage
+      timerId: null,      // Interval ID for step-by-step animation
+      totalCustomers: 0
+    };
+
+    // Cache DOM elements for clean access
+    const el = {
+      arrivalRate: document.getElementById("arrivalRate"),
+      serviceRate: document.getElementById("serviceRate"),
+      numCustomers: document.getElementById("numCustomers"),
+      runBtn: document.getElementById("runBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      stabilityWarning: document.getElementById("stabilityWarning"),
+      validationError: document.getElementById("validationError"),
+      validationMessage: document.getElementById("validationMessage"),
+
+      // Playback controls
+      playBtn: document.getElementById("playBtn"),
+      pauseBtn: document.getElementById("pauseBtn"),
+      nextEventBtn: document.getElementById("nextEventBtn"),
+      speedSelect: document.getElementById("speedSelect"),
+
+      // Visual stage elements
+      clockDisplay: document.getElementById("clockDisplay"),
+      stepDisplay: document.getElementById("stepDisplay"),
+      lastEventDisplay: document.getElementById("lastEventDisplay"),
+      arrivedCount: document.getElementById("arrivedCount"),
+      queueLengthBadge: document.getElementById("queueLengthBadge"),
+      queueSlots: document.getElementById("queueSlots"),
+      serverBox: document.getElementById("serverBox"),
+      serverCustomer: document.getElementById("serverCustomer"),
+      serverStatusPill: document.getElementById("serverStatusPill"),
+      departedCount: document.getElementById("departedCount"),
+
+      // Metrics elements
+      metricWq: document.getElementById("metricWq"),
+      metricW: document.getElementById("metricW"),
+      metricLq: document.getElementById("metricLq"),
+      metricUtil: document.getElementById("metricUtil"),
+      theoryWq: document.getElementById("theoryWq"),
+      theoryW: document.getElementById("theoryW"),
+      theoryLq: document.getElementById("theoryLq"),
+      theoryUtil: document.getElementById("theoryUtil"),
+
+      // Table & tab elements
+      tabEventsBtn: document.getElementById("tabEventsBtn"),
+      tabCustomersBtn: document.getElementById("tabCustomersBtn"),
+      eventsTableWrapper: document.getElementById("eventsTableWrapper"),
+      customersTableWrapper: document.getElementById("customersTableWrapper"),
+      eventsTableBody: document.getElementById("eventsTableBody"),
+      customersTableBody: document.getElementById("customersTableBody")
+    };
+
+    /**
+     * Generates an exponential random variate using Inverse Transform Sampling:
+     * X = -ln(1 - U) / rate, where U ~ Uniform(0, 1).
+     * @param {number} rate - Positive rate parameter (lambda or mu)
+     * @returns {number} Random exponential time duration
+     */
+    function generateExponential(rate) {
+      const u = Math.random();
+      return -Math.log(1 - u) / rate;
+    }
+
+    /**
+     * Checks whether lambda >= mu and toggles the instability warning banner.
+     */
+    function checkStabilityWarning() {
+      const lambda = parseFloat(el.arrivalRate.value);
+      const mu = parseFloat(el.serviceRate.value);
+      if (!isNaN(lambda) && !isNaN(mu) && lambda > 0 && mu > 0 && lambda >= mu) {
+        el.stabilityWarning.classList.add("visible");
+      } else {
+        el.stabilityWarning.classList.remove("visible");
+      }
+    }
+
+    /**
+     * Validates user inputs before executing the simulation.
+     * @returns {{valid: boolean, lambda?: number, mu?: number, n?: number}}
+     */
+    function validateInputs() {
+      const lambda = parseFloat(el.arrivalRate.value);
+      const mu = parseFloat(el.serviceRate.value);
+      const n = parseInt(el.numCustomers.value, 10);
+
+      if (isNaN(lambda) || lambda <= 0) {
+        return { valid: false, message: "Arrival rate (λ) must be a positive number greater than 0." };
+      }
+      if (isNaN(mu) || mu <= 0) {
+        return { valid: false, message: "Service rate (μ) must be a positive number greater than 0." };
+      }
+      if (isNaN(n) || n < 1 || n > 200) {
+        return { valid: false, message: "Number of customers (N) must be an integer between 1 and 200." };
+      }
+      return { valid: true, lambda, mu, n };
+    }
+
+    /**
+     * Executes the M/M/1 FCFS simulation for N customers.
+     * 1. Generates interarrival and service durations.
+     * 2. Computes customer arrival, service start, departure, wait, and system times.
+     * 3. Builds a chronological list of discrete Arrival and Departure events with
+     *    queue snapshots for visualization and event table logging.
+     * 4. Calculates time-weighted average queue length (Lq), server utilization,
+     *    average waiting time (Wq), and average system time (W).
+     */
+    function runSimulation() {
+      stopPlayback();
+      checkStabilityWarning();
+
+      const check = validateInputs();
+      if (!check.valid) {
+        el.validationMessage.textContent = check.message;
+        el.validationError.classList.add("visible");
+        return;
+      }
+      el.validationError.classList.remove("visible");
+
+      const { lambda, mu, n } = check;
+      const customers = [];
+      let prevArrivalTime = 0;
+      let serverFreeTime = 0;
+
+      // Step 1: Generate each customer's timeline under FCFS discipline
+      for (let i = 1; i <= n; i++) {
+        const interarrivalTime = generateExponential(lambda);
+        const arrivalTime = prevArrivalTime + interarrivalTime;
+        const serviceTime = generateExponential(mu);
+
+        // FCFS: Service starts either upon arrival (if server idle) or when previous customer departs
+        const serviceStartTime = Math.max(arrivalTime, serverFreeTime);
+        const departureTime = serviceStartTime + serviceTime;
+        const waitingTime = serviceStartTime - arrivalTime;
+        const systemTime = departureTime - arrivalTime;
+
+        customers.push({
+          id: i,
+          interarrivalTime,
+          arrivalTime,
+          serviceStartTime,
+          serviceTime,
+          departureTime,
+          waitingTime,
+          systemTime
+        });
+
+        prevArrivalTime = arrivalTime;
+        serverFreeTime = departureTime;
+      }
+
+      // Step 2: Create discrete events (N arrivals + N departures) and sort chronologically
+      const rawEvents = [];
+      customers.forEach((c) => {
+        rawEvents.push({
+          time: c.arrivalTime,
+          type: "Arrival",
+          customerId: c.id
+        });
+        rawEvents.push({
+          time: c.departureTime,
+          type: "Departure",
+          customerId: c.id
+        });
+      });
+
+      // Sort by timestamp; if timestamps tie, process Departure before Arrival
+      rawEvents.sort((a, b) => {
+        if (Math.abs(a.time - b.time) < 1e-12) {
+          return a.type === "Departure" ? -1 : 1;
+        }
+        return a.time - b.time;
+      });
+
+      // Step 3: Walk through chronological events to record system state snapshots
+      // and integrate area under Q(t) and B(t) for time-weighted statistics
+      const events = [];
+      const waitingQueue = []; // Holds customer IDs currently waiting in line
+      let inServiceId = null;  // Customer ID currently being served (or null if idle)
+      let arrivedSoFar = 0;
+      let departedSoFar = 0;
+
+      let lastEventTime = 0;
+      let areaUnderQueue = 0;  // Integral of queue length Q(t) dt
+      let totalBusyTime = 0;   // Integral of server busy indicator B(t) dt
+
+      rawEvents.forEach((ev, idx) => {
+        const dt = ev.time - lastEventTime;
+        areaUnderQueue += waitingQueue.length * dt;
+        if (inServiceId !== null) {
+          totalBusyTime += dt;
+        }
+        lastEventTime = ev.time;
+
+        if (ev.type === "Arrival") {
+          arrivedSoFar++;
+          if (inServiceId === null) {
+            // Server is idle: customer enters service immediately
+            inServiceId = ev.customerId;
+          } else {
+            // Server is busy: customer joins the tail of the FCFS queue
+            waitingQueue.push(ev.customerId);
+          }
+        } else {
+          // Departure event: current customer finishes service
+          departedSoFar++;
+          if (waitingQueue.length > 0) {
+            // Pull next customer from the head of the FCFS queue
+            inServiceId = waitingQueue.shift();
+          } else {
+            inServiceId = null;
+          }
+        }
+
+        events.push({
+          eventNum: idx + 1,
+          time: ev.time,
+          type: ev.type,
+          customerId: ev.customerId,
+          queueSnapshot: [...waitingQueue],
+          queueLength: waitingQueue.length,
+          inServiceId: inServiceId,
+          serverStatus: inServiceId !== null ? "Busy" : "Idle",
+          arrivedSoFar,
+          departedSoFar
+        });
+      });
+
+      // Step 4: Calculate summary performance metrics
+      const totalSimTime = lastEventTime > 0 ? lastEventTime : 1;
+      const avgWaitTime = customers.reduce((sum, c) => sum + c.waitingTime, 0) / n;
+      const avgSystemTime = customers.reduce((sum, c) => sum + c.systemTime, 0) / n;
+      const avgQueueLength = areaUnderQueue / totalSimTime;
+      const utilization = (totalBusyTime / totalSimTime) * 100;
+
+      // Save to global state
+      simState.customers = customers;
+      simState.events = events;
+      simState.totalCustomers = n;
+      simState.currentEventIdx = events.length - 1; // Default to final state on immediate run
+
+      // Render UI components
+      renderMetrics({ avgWaitTime, avgSystemTime, avgQueueLength, utilization, lambda, mu });
+      renderTables();
+      renderStageAtEvent(simState.currentEventIdx);
+      updatePlaybackButtons();
+    }
+
+    /**
+     * Populates the 4 performance metric cards with simulated and theoretical M/M/1 values.
+     */
+    function renderMetrics({ avgWaitTime, avgSystemTime, avgQueueLength, utilization, lambda, mu }) {
+      el.metricWq.textContent = avgWaitTime.toFixed(4);
+      el.metricW.textContent = avgSystemTime.toFixed(4);
+      el.metricLq.textContent = avgQueueLength.toFixed(4);
+      el.metricUtil.textContent = utilization.toFixed(2) + "%";
+
+      // Display steady-state theoretical values when system is stable (lambda < mu)
+      if (lambda < mu) {
+        const rho = lambda / mu;
+        const theoWq = lambda / (mu * (mu - lambda));
+        const theoW = 1 / (mu - lambda);
+        const theoLq = (lambda * lambda) / (mu * (mu - lambda));
+
+        el.theoryWq.textContent = `Theoretical M/M/1: ${theoWq.toFixed(4)}`;
+        el.theoryW.textContent = `Theoretical M/M/1: ${theoW.toFixed(4)}`;
+        el.theoryLq.textContent = `Theoretical M/M/1: ${theoLq.toFixed(4)}`;
+        el.theoryUtil.textContent = `Theoretical M/M/1: ${(rho * 100).toFixed(2)}%`;
+      } else {
+        el.theoryWq.textContent = "Theoretical: Unstable (∞)";
+        el.theoryW.textContent = "Theoretical: Unstable (∞)";
+        el.theoryLq.textContent = "Theoretical: Unstable (∞)";
+        el.theoryUtil.textContent = `Theoretical ρ = ${(lambda / mu).toFixed(2)} (≥ 1)`;
+      }
+    }
+
+    /**
+     * Populates both the Discrete Event Log table and the Customer Summary table.
+     */
+    function renderTables() {
+      // 1. Discrete Event Log Table
+      el.eventsTableBody.innerHTML = simState.events
+        .map((ev, idx) => {
+          const typeClass = ev.type === "Arrival" ? "tag-arrival" : "tag-departure";
+          const statusClass = ev.serverStatus === "Busy" ? "tag-busy" : "tag-idle";
+          const serviceText = ev.inServiceId !== null ? `C${ev.inServiceId}` : "—";
+          return `
+            <tr id="event-row-${idx}">
+              <td class="num">${ev.eventNum}</td>
+              <td class="num">${ev.time.toFixed(4)}</td>
+              <td><span class="tag ${typeClass}">${ev.type}</span></td>
+              <td class="num">C${ev.customerId}</td>
+              <td class="num">${ev.queueLength}</td>
+              <td><span class="tag ${statusClass}">${ev.serverStatus}</span></td>
+              <td class="num">${serviceText}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      // 2. Customer Data Table
+      el.customersTableBody.innerHTML = simState.customers
+        .map((c) => {
+          return `
+            <tr>
+              <td class="num">C${c.id}</td>
+              <td class="num">${c.interarrivalTime.toFixed(4)}</td>
+              <td class="num">${c.arrivalTime.toFixed(4)}</td>
+              <td class="num">${c.serviceStartTime.toFixed(4)}</td>
+              <td class="num">${c.serviceTime.toFixed(4)}</td>
+              <td class="num">${c.departureTime.toFixed(4)}</td>
+              <td class="num">${c.waitingTime.toFixed(4)}</td>
+              <td class="num">${c.systemTime.toFixed(4)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    /**
+     * Updates the visual queue stage and highlights the corresponding event row
+     * for a given event index (0 to 2N - 1).
+     */
+    function renderStageAtEvent(index) {
+      if (simState.events.length === 0) return;
+
+      const ev = simState.events[index];
+      simState.currentEventIdx = index;
+
+      // Update status bar
+      el.clockDisplay.textContent = ev.time.toFixed(4);
+      el.stepDisplay.textContent = `${ev.eventNum} / ${simState.events.length}`;
+      el.lastEventDisplay.textContent = `Event #${ev.eventNum}: Customer C${ev.customerId} ${ev.type} at t = ${ev.time.toFixed(2)}`;
+
+      // Update arrival & departure counters
+      el.arrivedCount.textContent = `${ev.arrivedSoFar} / ${simState.totalCustomers}`;
+      el.departedCount.textContent = `${ev.departedSoFar}`;
+      el.queueLengthBadge.textContent = `${ev.queueLength}`;
+
+      // Render waiting queue badges (reversed so head of queue faces the server on the right)
+      if (ev.queueSnapshot.length === 0) {
+        el.queueSlots.innerHTML = `<span class="empty-queue-text">Queue is currently empty</span>`;
+      } else {
+        const orderedForVisual = [...ev.queueSnapshot].reverse();
+        el.queueSlots.innerHTML = orderedForVisual
+          .map((custId) => `<span class="cust-badge" title="Customer ${custId}">C${custId}</span>`)
+          .join("");
+      }
+
+      // Update Single Server box appearance
+      if (ev.inServiceId !== null) {
+        el.serverBox.classList.remove("idle");
+        el.serverBox.classList.add("busy");
+        el.serverCustomer.textContent = `Customer C${ev.inServiceId}`;
+        el.serverStatusPill.textContent = "BUSY";
+      } else {
+        el.serverBox.classList.remove("busy");
+        el.serverBox.classList.add("idle");
+        el.serverCustomer.textContent = "None";
+        el.serverStatusPill.textContent = "IDLE";
+      }
+
+      // Highlight active row in the event table
+      document.querySelectorAll("#eventsTableBody tr").forEach((tr) => tr.classList.remove("highlight-row"));
+      const activeRow = document.getElementById(`event-row-${index}`);
+      if (activeRow) {
+        activeRow.classList.add("highlight-row");
+      }
+    }
+
+    /**
+     * Starts step-by-step animated playback from the beginning (or current step).
+     */
+    function startPlayback() {
+      if (simState.events.length === 0) return;
+
+      // If already at the final event, restart playback from Event #1
+      if (simState.currentEventIdx >= simState.events.length - 1) {
+        renderStageAtEvent(0);
+      }
+
+      stopPlayback();
+      const delay = parseInt(el.speedSelect.value, 10) || 500;
+
+      el.playBtn.disabled = true;
+      el.pauseBtn.disabled = false;
+
+      simState.timerId = setInterval(() => {
+        if (simState.currentEventIdx < simState.events.length - 1) {
+          renderStageAtEvent(simState.currentEventIdx + 1);
+        } else {
+          stopPlayback();
+        }
+      }, delay);
+    }
+
+    /**
+     * Pauses step-by-step animation playback.
+     */
+    function stopPlayback() {
+      if (simState.timerId !== null) {
+        clearInterval(simState.timerId);
+        simState.timerId = null;
+      }
+      updatePlaybackButtons();
+    }
+
+    /**
+     * Advances the visual stage by one single event.
+     */
+    function stepNextEvent() {
+      if (simState.events.length === 0) return;
+      stopPlayback();
+      const nextIdx =
+        simState.currentEventIdx >= simState.events.length - 1 ? 0 : simState.currentEventIdx + 1;
+      renderStageAtEvent(nextIdx);
+    }
+
+    /**
+     * Enables or disables playback buttons based on whether simulation data exists.
+     */
+    function updatePlaybackButtons() {
+      const hasData = simState.events.length > 0;
+      const isPlaying = simState.timerId !== null;
+      el.playBtn.disabled = !hasData || isPlaying;
+      el.pauseBtn.disabled = !hasData || !isPlaying;
+      el.nextEventBtn.disabled = !hasData;
+    }
+
+    /**
+     * Resets all inputs, visual stage, metrics, and tables back to initial defaults.
+     */
+    function resetAll() {
+      stopPlayback();
+      simState.customers = [];
+      simState.events = [];
+      simState.currentEventIdx = 0;
+      simState.totalCustomers = 0;
+
+      el.arrivalRate.value = "3.0";
+      el.serviceRate.value = "4.0";
+      el.numCustomers.value = "15";
+      el.validationError.classList.remove("visible");
+      checkStabilityWarning();
+
+      // Reset visual stage
+      el.clockDisplay.textContent = "0.00";
+      el.stepDisplay.textContent = "0 / 0";
+      el.lastEventDisplay.textContent = "Ready — Click Run Simulation";
+      el.arrivedCount.textContent = "0 / 0";
+      el.departedCount.textContent = "0";
+      el.queueLengthBadge.textContent = "0";
+      el.queueSlots.innerHTML = `<span class="empty-queue-text">Queue is currently empty</span>`;
+      el.serverBox.classList.remove("busy");
+      el.serverBox.classList.add("idle");
+      el.serverCustomer.textContent = "None";
+      el.serverStatusPill.textContent = "IDLE";
+
+      // Reset metrics
+      el.metricWq.textContent = "—";
+      el.metricW.textContent = "—";
+      el.metricLq.textContent = "—";
+      el.metricUtil.textContent = "—";
+      el.theoryWq.innerHTML = "Theoretical: &lambda; / [&mu;(&mu; &minus; &lambda;)]";
+      el.theoryW.innerHTML = "Theoretical: 1 / (&mu; &minus; &lambda;)";
+      el.theoryLq.innerHTML = "Theoretical: &lambda;&sup2; / [&mu;(&mu; &minus; &lambda;)]";
+      el.theoryUtil.innerHTML = "Theoretical: &lambda; / &mu;";
+
+      // Reset tables
+      el.eventsTableBody.innerHTML = `
+        <tr>
+          <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+            Click <strong>Run Simulation</strong> to generate discrete arrival and departure events.
+          </td>
+        </tr>
+      `;
+      el.customersTableBody.innerHTML = `
+        <tr>
+          <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+            Click <strong>Run Simulation</strong> to generate customer records.
+          </td>
+        </tr>
+      `;
+
+      updatePlaybackButtons();
+    }
+
+    // ========================================================================
+    // EVENT LISTENERS
+    // ========================================================================
+    el.runBtn.addEventListener("click", runSimulation);
+    el.resetBtn.addEventListener("click", resetAll);
+
+    // Live check for unstable queue warning whenever lambda or mu changes
+    el.arrivalRate.addEventListener("input", checkStabilityWarning);
+    el.serviceRate.addEventListener("input", checkStabilityWarning);
+
+    // Playback buttons
+    el.playBtn.addEventListener("click", startPlayback);
+    el.pauseBtn.addEventListener("click", stopPlayback);
+    el.nextEventBtn.addEventListener("click", stepNextEvent);
+    el.speedSelect.addEventListener("change", () => {
+      if (simState.timerId !== null) {
+        startPlayback(); // Restart timer with new speed
+      }
+    });
+
+    // Table view switcher tabs
+    el.tabEventsBtn.addEventListener("click", () => {
+      el.tabEventsBtn.classList.add("active");
+      el.tabEventsBtn.setAttribute("aria-selected", "true");
+      el.tabCustomersBtn.classList.remove("active");
+      el.tabCustomersBtn.setAttribute("aria-selected", "false");
+      el.eventsTableWrapper.style.display = "block";
+      el.customersTableWrapper.style.display = "none";
+    });
+
+    el.tabCustomersBtn.addEventListener("click", () => {
+      el.tabCustomersBtn.classList.add("active");
+      el.tabCustomersBtn.setAttribute("aria-selected", "true");
+      el.tabEventsBtn.classList.remove("active");
+      el.tabEventsBtn.setAttribute("aria-selected", "false");
+      el.customersTableWrapper.style.display = "block";
+      el.eventsTableWrapper.style.display = "none";
+    });
+  </script>
+</body>
+</html>
