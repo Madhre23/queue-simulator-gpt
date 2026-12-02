@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<!--
+  IT Help Desk Ticket Management System
+  Author: Gursimarjot Madhre
+  File: 370_CLAUDE_APP.html
+  Description: Create, edit, delete, search and filter support tickets.
+               Data is saved in the browser with localStorage.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help Desk Tickets | Gursimarjot Madhre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Design tokens (colors, fonts, spacing) ---------- */
+  :root {
+    --bg: #eef2f6;
+    --surface: #ffffff;
+    --ink: #16222e;
+    --muted: #5b6b7a;
+    --line: #d5dde6;
+    --accent: #0b6e8a;
+    --accent-dark: #084f64;
+    --open: #b4540a;
+    --progress: #1d4ed8;
+    --resolved: #17803d;
+    --danger: #b91c1c;
+    --radius: 8px;
+    --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- Header ---------- */
+  header { background: var(--ink); color: #fff; padding: 22px 0; }
+  header .wrap { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 1.4rem; font-weight: 600; letter-spacing: -0.01em; }
+  header p { margin: 2px 0 0; color: #a9b8c6; font-size: 0.9rem; }
+
+  /* ---------- Buttons and form controls ---------- */
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    border: 1px solid transparent; border-radius: var(--radius);
+    padding: 9px 16px; font-weight: 500; transition: background .15s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-ghost { background: var(--surface); border-color: var(--line); color: var(--ink); }
+  .btn-ghost:hover { background: var(--bg); }
+  .btn-small { padding: 5px 10px; font-size: 0.85rem; }
+  .btn-danger { color: var(--danger); }
+  input, select, textarea {
+    font: inherit; color: var(--ink); width: 100%;
+    padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff;
+  }
+  textarea { resize: vertical; min-height: 110px; }
+  :focus-visible { outline: 3px solid #7cc4d8; outline-offset: 1px; }
+  label { display: block; font-size: 0.88rem; font-weight: 500; margin-bottom: 4px; }
+
+  /* ---------- Dashboard: one strip with a status distribution bar ---------- */
+  .dashboard {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    margin: 24px 0 16px; overflow: hidden;
+  }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .stat { padding: 18px 20px; border-left: 1px solid var(--line); }
+  .stat:first-child { border-left: 0; }
+  .stat .num { font-size: 2rem; font-weight: 600; line-height: 1.1; }
+  .stat .name { color: var(--muted); font-size: 0.9rem; }
+  .stat.open .num { color: var(--open); }
+  .stat.progress .num { color: var(--progress); }
+  .stat.resolved .num { color: var(--resolved); }
+  .distribution { display: flex; height: 8px; background: var(--line); }
+  .distribution span { display: block; height: 100%; transition: width .3s; }
+  .distribution .d-open { background: var(--open); }
+  .distribution .d-progress { background: var(--progress); }
+  .distribution .d-resolved { background: var(--resolved); }
+
+  /* ---------- Toolbar: search + filters ---------- */
+  .toolbar { display: grid; grid-template-columns: 1fr 180px 180px; gap: 12px; margin-bottom: 16px; }
+
+  /* ---------- Ticket table ---------- */
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 0.85rem; color: var(--muted); font-weight: 500; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  td { padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  .t-id { font-family: var(--mono); font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+  .t-title { font-weight: 600; }
+  .t-desc { color: var(--muted); font-size: 0.9rem; margin-top: 2px; max-width: 46ch; }
+  .t-meta { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
+  .actions { display: flex; gap: 6px; white-space: nowrap; }
+
+  /* Priority and status tags */
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 500; border: 1px solid; white-space: nowrap; }
+  .p-Low { color: #4b5563; border-color: #c7ced6; background: #f3f5f7; }
+  .p-Medium { color: #7a5c00; border-color: #e6d28a; background: #fdf7dd; }
+  .p-High { color: #b0400a; border-color: #f0b78e; background: #fff1e6; }
+  .p-Critical { color: #fff; border-color: var(--danger); background: var(--danger); }
+  .s-Open { color: var(--open); border-color: #f0c9a6; background: #fff4ea; }
+  .s-In-Progress { color: var(--progress); border-color: #b9c9f5; background: #eef3ff; }
+  .s-Resolved { color: var(--resolved); border-color: #b3dec3; background: #edf9f1; }
+
+  /* Empty state */
+  .empty { padding: 48px 20px; text-align: center; color: var(--muted); }
+  .empty strong { display: block; color: var(--ink); font-size: 1.05rem; margin-bottom: 4px; }
+
+  /* ---------- Modal form ---------- */
+  dialog { border: 0; border-radius: 12px; padding: 0; width: min(560px, 94vw); box-shadow: 0 20px 60px rgba(10, 20, 30, .35); }
+  dialog::backdrop { background: rgba(10, 20, 30, .5); }
+  .modal-head { padding: 18px 24px; border-bottom: 1px solid var(--line); }
+  .modal-head h2 { margin: 0; font-size: 1.15rem; }
+  .modal-body { padding: 20px 24px; display: grid; gap: 14px; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .modal-foot { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 10px; }
+  .error { color: var(--danger); font-size: 0.85rem; margin-top: 4px; min-height: 1em; }
+
+  footer { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 28px 0 36px; }
+
+  /* ---------- Responsive layout ---------- */
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(3) { border-left: 0; }
+    .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .toolbar { grid-template-columns: 1fr 1fr; }
+    .toolbar input { grid-column: 1 / -1; }
+    .row { grid-template-columns: 1fr; }
+    /* Turn the table into stacked cards on small screens */
+    thead { display: none; }
+    table, tbody, tr, td { display: block; }
+    tr { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    tr:last-child { border-bottom: 0; }
+    td { padding: 4px 0; border: 0; }
+    td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: 0.82rem; }
+    td.cell-main::before, td.cell-actions::before { content: none; }
+    .t-desc { max-width: none; }
+    td.cell-actions { padding-top: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Help Desk Tickets</h1>
+      <p>Built by Gursimarjot Madhre</p>
+    </div>
+    <button class="btn btn-primary" id="newBtn">New ticket</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- Dashboard: totals by status -->
+  <section class="dashboard" aria-label="Ticket summary">
+    <div class="stats">
+      <div class="stat"><div class="num" id="statTotal">0</div><div class="name">Total tickets</div></div>
+      <div class="stat open"><div class="num" id="statOpen">0</div><div class="name">Open</div></div>
+      <div class="stat progress"><div class="num" id="statProgress">0</div><div class="name">In progress</div></div>
+      <div class="stat resolved"><div class="num" id="statResolved">0</div><div class="name">Resolved</div></div>
+    </div>
+    <div class="distribution" aria-hidden="true">
+      <span class="d-open" id="barOpen"></span>
+      <span class="d-progress" id="barProgress"></span>
+      <span class="d-resolved" id="barResolved"></span>
+    </div>
+  </section>
+
+  <!-- Search and filters -->
+  <section class="toolbar" aria-label="Search and filters">
+    <input type="search" id="search" placeholder="Search by title, description, category or ID" aria-label="Search tickets">
+    <select id="filterPriority" aria-label="Filter by priority">
+      <option value="">All priorities</option>
+      <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+    </select>
+    <select id="filterStatus" aria-label="Filter by status">
+      <option value="">All statuses</option>
+      <option>Open</option><option>In Progress</option><option>Resolved</option>
+    </select>
+  </section>
+
+  <!-- Ticket list -->
+  <section class="panel">
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Ticket</th><th>Priority</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
+      </thead>
+      <tbody id="ticketBody"></tbody>
+    </table>
+    <div class="empty" id="emptyState" hidden></div>
+  </section>
+</main>
+
+<footer>IT Help Desk Ticket Management System &middot; Gursimarjot Madhre</footer>
+
+<!-- Create / edit form (native dialog element) -->
+<dialog id="ticketDialog">
+  <form id="ticketForm" novalidate>
+    <div class="modal-head"><h2 id="dialogTitle">New ticket</h2></div>
+    <div class="modal-body">
+      <div>
+        <label for="fTitle">Title</label>
+        <input id="fTitle" maxlength="100" placeholder="Example: Printer offline on 2nd floor">
+        <div class="error" id="errTitle"></div>
+      </div>
+      <div>
+        <label for="fDesc">Description</label>
+        <textarea id="fDesc" placeholder="What is happening, who is affected, and what has been tried?"></textarea>
+        <div class="error" id="errDesc"></div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="fCategory">Category</label>
+          <select id="fCategory">
+            <option>Hardware</option><option>Software</option><option>Network</option>
+            <option>Account Access</option><option>Email</option><option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="fPriority">Priority</label>
+          <select id="fPriority">
+            <option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option>
+          </select>
+        </div>
+        <div>
+          <label for="fStatus">Status</label>
+          <select id="fStatus">
+            <option>Open</option><option>In Progress</option><option>Resolved</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-ghost" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn btn-primary" id="saveBtn">Save ticket</button>
+    </div>
+  </form>
+</dialog>
+
+<style>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
+
+<script>
+  // ---------- Setup ----------
+  const STORAGE_KEY = "helpdesk_tickets_v1";
+  let tickets = loadTickets();   // array of ticket objects
+  let editingId = null;          // null = creating a new ticket
+
+  // Shortcut for getting elements by id
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- localStorage helpers ----------
+  function loadTickets() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch (e) { /* storage unavailable or corrupted: fall through to samples */ }
+    return sampleTickets();
+  }
+  function saveTickets() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets)); } catch (e) { /* ignore */ }
+  }
+  // A few starter tickets shown the first time the app opens
+  function sampleTickets() {
+    const now = Date.now(), day = 86400000;
+    return [
+      { id: "T-1001", title: "Cannot connect to office Wi-Fi", description: "Laptop shows connected but no internet since this morning. Other devices work.", category: "Network", priority: "High", status: "Open", created: new Date(now - 2 * day).toISOString() },
+      { id: "T-1002", title: "Password reset for HR portal", description: "User is locked out after three failed attempts.", category: "Account Access", priority: "Medium", status: "In Progress", created: new Date(now - day).toISOString() },
+      { id: "T-1003", title: "Install Adobe Reader on new workstation", description: "Standard software image is missing PDF reader.", category: "Software", priority: "Low", status: "Resolved", created: new Date(now - 3 * day).toISOString() }
+    ];
+  }
+
+  // ---------- Helpers ----------
+  // Escape user text before putting it in HTML (prevents script injection)
+  function esc(text) {
+    const div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML;
+  }
+  // Create the next ticket ID, e.g. T-1004
+  function nextId() {
+    const max = tickets.reduce((m, t) => Math.max(m, parseInt(t.id.slice(2), 10) || 1000), 1000);
+    return "T-" + (max + 1);
+  }
+  function formatDate(iso) {
+    return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  // ---------- Dashboard ----------
+  function updateDashboard() {
+    const total = tickets.length;
+    const open = tickets.filter(t => t.status === "Open").length;
+    const prog = tickets.filter(t => t.status === "In Progress").length;
+    const done = tickets.filter(t => t.status === "Resolved").length;
+    $("statTotal").textContent = total;
+    $("statOpen").textContent = open;
+    $("statProgress").textContent = prog;
+    $("statResolved").textContent = done;
+    // Widths of the colored distribution bar
+    const pct = (n) => (total ? (n / total) * 100 : 0) + "%";
+    $("barOpen").style.width = pct(open);
+    $("barProgress").style.width = pct(prog);
+    $("barResolved").style.width = pct(done);
+  }
+
+  // ---------- Search + filter + render ----------
+  function getVisibleTickets() {
+    const q = $("search").value.trim().toLowerCase();
+    const pr = $("filterPriority").value;
+    const st = $("filterStatus").value;
+    return tickets
+      .filter(t => !pr || t.priority === pr)
+      .filter(t => !st || t.status === st)
+      .filter(t => !q || [t.id, t.title, t.description, t.category].join(" ").toLowerCase().includes(q))
+      .sort((a, b) => new Date(b.created) - new Date(a.created)); // newest first
+  }
+
+  function render() {
+    updateDashboard();
+    const list = getVisibleTickets();
+    $("ticketBody").innerHTML = list.map(t => `
+      <tr>
+        <td class="t-id" data-label="ID">${esc(t.id)}</td>
+        <td class="cell-main">
+          <div class="t-title">${esc(t.title)}</div>
+          <div class="t-desc">${esc(t.description)}</div>
+          <div class="t-meta">${esc(t.category)} &middot; Created ${formatDate(t.created)}</div>
+        </td>
+        <td data-label="Priority"><span class="tag p-${t.priority}">${t.priority}</span></td>
+        <td data-label="Status"><span class="tag s-${t.status.replace(" ", "-")}">${t.status}</span></td>
+        <td class="cell-actions">
+          <div class="actions">
+            <button class="btn btn-ghost btn-small" data-action="edit" data-id="${t.id}">Edit</button>
+            <button class="btn btn-ghost btn-small btn-danger" data-action="delete" data-id="${t.id}">Delete</button>
+          </div>
+        </td>
+      </tr>`).join("");
+
+    // Show a helpful message when there is nothing to display
+    const empty = $("emptyState");
+    empty.hidden = list.length > 0;
+    if (!list.length) {
+      empty.innerHTML = tickets.length
+        ? "<strong>No tickets match your search</strong>Try a different keyword or clear the filters."
+        : "<strong>No tickets yet</strong>Select New ticket to log the first issue.";
+    }
+  }
+
+  // ---------- Create / edit ----------
+  function openForm(id) {
+    editingId = id || null;
+    const t = tickets.find(x => x.id === id);
+    $("dialogTitle").textContent = t ? "Edit ticket " + t.id : "New ticket";
+    $("fTitle").value = t ? t.title : "";
+    $("fDesc").value = t ? t.description : "";
+    $("fCategory").value = t ? t.category : "Hardware";
+    $("fPriority").value = t ? t.priority : "Medium";
+    $("fStatus").value = t ? t.status : "Open";
+    $("errTitle").textContent = "";
+    $("errDesc").textContent = "";
+    $("ticketDialog").showModal();
+    $("fTitle").focus();
+  }
+
+  $("ticketForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = $("fTitle").value.trim();
+    const description = $("fDesc").value.trim();
+
+    // Basic validation: title and description are required
+    $("errTitle").textContent = title ? "" : "Enter a ticket title.";
+    $("errDesc").textContent = description ? "" : "Enter a description of the issue.";
+    if (!title || !description) return;
+
+    const data = {
+      title, description,
+      category: $("fCategory").value,
+      priority: $("fPriority").value,
+      status: $("fStatus").value
+    };
+
+    if (editingId) {
+      // Update the existing ticket
+      const t = tickets.find(x => x.id === editingId);
+      Object.assign(t, data);
+    } else {
+      // Add a new ticket
+      tickets.push({ id: nextId(), created: new Date().toISOString(), ...data });
+    }
+    saveTickets();
+    $("ticketDialog").close();
+    render();
+  });
+
+  // ---------- Delete + edit buttons (event delegation on the table body) ----------
+  $("ticketBody").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    const id = btn.dataset.id;
+    if (btn.dataset.action === "edit") {
+      openForm(id);
+    } else if (btn.dataset.action === "delete") {
+      if (confirm("Delete ticket " + id + "? This cannot be undone.")) {
+        tickets = tickets.filter(t => t.id !== id);
+        saveTickets();
+        render();
+      }
+    }
+  });
+
+  // ---------- Other events ----------
+  $("newBtn").addEventListener("click", () => openForm());
+  $("cancelBtn").addEventListener("click", () => $("ticketDialog").close());
+  $("search").addEventListener("input", render);
+  $("filterPriority").addEventListener("change", render);
+  $("filterStatus").addEventListener("change", render);
+
+  // First render when the page loads
+  render();
+</script>
+</body>
+</html>
