@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Expense Tracker | Gursimarjot Madhre</title>
+    <!-- Load Tailwind CSS for modern, responsive utility-first styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Fonts: Inter for crisp financial typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Custom Tailwind Configuration & Base Styles -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+    <!-- =====================================================================
+         HEADER SECTION: Branding, Creator Info & Quick Budget Controls
+    ====================================================================== -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- App Logo & Title -->
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
+                    <!-- Wallet SVG Icon -->
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-none">ExpenseFlow</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Created by <span class="font-medium text-brand-600">Gursimarjot Madhre</span></p>
+                </div>
+            </div>
+
+            <!-- Action Buttons (Reset Demo / Export CSV) -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="seedDataBtn" type="button" class="text-xs sm:text-sm font-medium text-slate-600 hover:text-brand-600 bg-slate-100 hover:bg-brand-50 px-3 py-2 rounded-lg transition-colors cursor-pointer" title="Load sample expenses">
+                    Load Sample Data
+                </button>
+                <button id="clearAllBtn" type="button" class="text-xs sm:text-sm font-medium text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-2 rounded-lg transition-colors cursor-pointer" title="Clear all expenses">
+                    Reset All
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         TOAST NOTIFICATION BANNER (Replaces native alert/confirm)
+    ====================================================================== -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- =====================================================================
+         CUSTOM CONFIRMATION MODAL (Replaces native window.confirm)
+    ====================================================================== -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 transform transition-all">
+            <div class="flex items-center gap-3 text-rose-600 mb-3">
+                <div class="bg-rose-100 p-2 rounded-full">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <h3 id="confirmTitle" class="text-lg font-bold text-slate-900">Confirm Action</h3>
+            </div>
+            <p id="confirmMessage" class="text-sm text-slate-600 mb-6 leading-relaxed">Are you sure you want to proceed?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirmCancelBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer">
+                    Cancel
+                </button>
+                <button id="confirmProceedBtn" type="button" class="px-4 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm transition-colors cursor-pointer">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MAIN DASHBOARD CONTAINER
+    ====================================================================== -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+        <!-- 1. TOP SUMMARY CARDS (Monthly Budget, Total Spent, Remaining Balance) -->
+        <section aria-label="Financial Overview" class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            
+            <!-- Card 1: Monthly Budget (Editable Inline) -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between transition-all hover:shadow-md">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Monthly Budget</span>
+                        <div id="budgetDisplayWrapper" class="mt-2 flex items-baseline gap-2">
+                            <h2 id="monthlyBudgetDisplay" class="text-3xl font-bold text-slate-900 tracking-tight">$0.00</h2>
+                            <button id="editBudgetBtn" type="button" class="text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                                Edit
+                            </button>
+                        </div>
+                        <!-- Inline Budget Edit Input (Hidden by default) -->
+                        <form id="budgetEditForm" class="mt-2 hidden items-center gap-2">
+                            <div class="relative flex-grow">
+                                <span class="absolute inset-y-0 left-3 flex items-center text-slate-400 font-medium">$</span>
+                                <input type="number" id="monthlyBudgetInput" step="0.01" min="0" required class="w-full pl-7 pr-3 py-1.5 text-lg font-bold text-slate-900 border border-brand-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20" placeholder="2500.00">
+                            </div>
+                            <button type="submit" class="px-3 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors cursor-pointer">
+                                Save
+                            </button>
+                            <button type="button" id="cancelBudgetEditBtn" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-xl transition-colors cursor-pointer">
+                                ✕
+                            </button>
+                        </form>
+                    </div>
+                    <div class="p-3 bg-indigo-50 text-brand-600 rounded-xl">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-500 mt-4">Set your target spending limit for the month.</p>
+            </div>
+
+            <!-- Card 2: Total Expenses -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between transition-all hover:shadow-md">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Spent</span>
+                        <h2 id="totalExpensesDisplay" class="mt-2 text-3xl font-bold text-slate-900 tracking-tight">$0.00</h2>
+                    </div>
+                    <div class="p-3 bg-rose-50 text-rose-600 rounded-xl">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6" />
+                        </svg>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center justify-between text-xs">
+                    <span class="text-slate-500"><strong id="transactionCountDisplay" class="text-slate-700">0</strong> transactions logged</span>
+                    <span id="budgetPercentageBadge" class="font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">0% used</span>
+                </div>
+            </div>
+
+            <!-- Card 3: Remaining Balance & Visual Progress Bar -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between transition-all hover:shadow-md">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Remaining Balance</span>
+                        <h2 id="remainingBalanceDisplay" class="mt-2 text-3xl font-bold text-emerald-600 tracking-tight">$0.00</h2>
+                    </div>
+                    <div id="balanceIconContainer" class="p-3 bg-emerald-50 text-emerald-600 rounded-xl transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                </div>
+                <!-- Budget Utilization Progress Bar -->
+                <div class="mt-4">
+                    <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                        <div id="budgetProgressBar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                    </div>
+                    <p id="budgetStatusText" class="text-xs text-slate-500 mt-1.5">You are within your monthly budget.</p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 2. MAIN WORKSPACE GRID: Left Column (Form + Breakdown) & Right Column (Expenses List) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+
+            <!-- LEFT COLUMN (5 cols on lg): Add/Edit Form & Category Spending Breakdown -->
+            <div class="lg:col-span-5 space-y-6 sm:space-y-8">
+
+                <!-- ADD / EDIT EXPENSE FORM CARD -->
+                <section aria-labelledby="formHeading" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-5">
+                        <h2 id="formHeading" class="text-lg font-bold text-slate-900">Add New Expense</h2>
+                        <span id="editModeBadge" class="hidden text-xs font-semibold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">
+                            Editing Mode
+                        </span>
+                    </div>
+
+                    <form id="expenseForm" class="space-y-4">
+                        <!-- Hidden input to store ID when editing an existing expense -->
+                        <input type="hidden" id="expenseIdInput">
+
+                        <!-- Expense Name -->
+                        <div>
+                            <label for="expenseNameInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Expense Name
+                            </label>
+                            <input type="text" id="expenseNameInput" required maxlength="60" placeholder="e.g., Whole Foods Groceries" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                        </div>
+
+                        <!-- Amount & Date Row -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="expenseAmountInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                                    Amount ($)
+                                </label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400 text-sm font-medium">$</span>
+                                    <input type="number" id="expenseAmountInput" required step="0.01" min="0.01" placeholder="0.00" class="w-full pl-8 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="expenseDateInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                                    Date
+                                </label>
+                                <input type="date" id="expenseDateInput" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Category Dropdown -->
+                        <div>
+                            <label for="expenseCategoryInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Category
+                            </label>
+                            <select id="expenseCategoryInput" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all cursor-pointer">
+                                <option value="Food & Dining">🍔 Food & Dining</option>
+                                <option value="Housing & Utilities">🏠 Housing & Utilities</option>
+                                <option value="Transportation">🚗 Transportation</option>
+                                <option value="Entertainment">🎬 Entertainment</option>
+                                <option value="Shopping">🛍️ Shopping</option>
+                                <option value="Health & Fitness">💪 Health & Fitness</option>
+                                <option value="Other">📦 Other</option>
+                            </select>
+                        </div>
+
+                        <!-- Submit & Cancel Edit Buttons -->
+                        <div class="pt-2 flex items-center gap-3">
+                            <button type="submit" id="submitExpenseBtn" class="flex-grow py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                                </svg>
+                                <span id="submitBtnText">Add Expense</span>
+                            </button>
+                            <button type="button" id="cancelEditBtn" class="hidden py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition-colors cursor-pointer">
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- SPENDING BREAKDOWN BY CATEGORY CARD -->
+                <section aria-labelledby="breakdownHeading" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 id="breakdownHeading" class="text-lg font-bold text-slate-900">Spending Breakdown</h2>
+                        <span class="text-xs font-medium text-slate-400">By Category</span>
+                    </div>
+
+                    <!-- Dynamic Category Progress Bars Container -->
+                    <div id="categoryBreakdownContainer" class="space-y-4">
+                        <!-- Populated dynamically via JavaScript -->
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- RIGHT COLUMN (7 cols on lg): Category Filters & Expense Transactions Table/List -->
+            <div class="lg:col-span-7">
+                <section aria-labelledby="transactionsHeading" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    
+                    <!-- Header & Search / Sort Controls -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                        <div>
+                            <h2 id="transactionsHeading" class="text-lg font-bold text-slate-900">Expense History</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Filter by category or manage existing entries</p>
+                        </div>
+
+                        <!-- Search & Sort Controls -->
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-grow sm:w-44">
+                                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
+                                <input type="text" id="searchExpenseInput" placeholder="Search name..." class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                            </div>
+                            <select id="sortExpensesSelect" aria-label="Sort expenses" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-brand-500 cursor-pointer">
+                                <option value="date-desc">Newest First</option>
+                                <option value="date-asc">Oldest First</option>
+                                <option value="amount-desc">Highest Amount</option>
+                                <option value="amount-asc">Lowest Amount</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Horizontal Scrollable Category Filter Pills -->
+                    <div id="categoryFilterPills" class="flex items-center gap-2 overflow-x-auto pb-3 mb-4 border-b border-slate-100 no-scrollbar">
+                        <!-- Filter buttons injected dynamically by JavaScript -->
+                    </div>
+
+                    <!-- Filtered Summary Strip -->
+                    <div id="filteredSummaryStrip" class="hidden mb-4 px-3.5 py-2 bg-brand-50/70 border border-brand-100 rounded-xl flex items-center justify-between text-xs">
+                        <span class="text-brand-900 font-medium">Showing <strong id="filteredCountText">0</strong> matching expenses</span>
+                        <span class="text-brand-700 font-bold">Subtotal: <span id="filteredSubtotalText">$0.00</span></span>
+                    </div>
+
+                    <!-- Transactions List Container -->
+                    <div id="expenseListContainer" class="divide-y divide-slate-100">
+                        <!-- Expense items injected dynamically via JavaScript -->
+                    </div>
+
+                </section>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         FOOTER SECTION: Attribution & LocalStorage Status
+    ====================================================================== -->
+    <footer class="bg-white border-t border-slate-200 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <p>© <span id="currentYear"></span> Personal Expense Tracker — Designed & Developed by <strong class="text-slate-700 font-semibold">Gursimarjot Madhre</strong>.</p>
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Auto-saved locally in browser storage</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         JAVASCRIPT APPLICATION LOGIC
+         Author: Gursimarjot Madhre
+    ====================================================================== -->
+    <script>
+        /**
+         * Personal Expense Tracker Application
+         * Created by Gursimarjot Madhre
+         * Handles state management, localStorage persistence, CRUD operations,
+         * budget calculations, category breakdowns, and UI rendering.
+         */
+
+        // =====================================================================
+        // 1. CONSTANTS & CONFIGURATION
+        // =====================================================================
+        const STORAGE_KEYS = {
+            EXPENSES: 'gm_expense_tracker_expenses_v1',
+            BUDGET: 'gm_expense_tracker_budget_v1'
+        };
+
+        // Category metadata including visual icons and Tailwind color themes
+        const CATEGORIES = {
+            'Food & Dining': { icon: '🍔', color: 'bg-amber-500', badgeBg: 'bg-amber-50', badgeText: 'text-amber-700' },
+            'Housing & Utilities': { icon: '🏠', color: 'bg-indigo-500', badgeBg: 'bg-indigo-50', badgeText: 'text-indigo-700' },
+            'Transportation': { icon: '🚗', color: 'bg-sky-500', badgeBg: 'bg-sky-50', badgeText: 'text-sky-700' },
+            'Entertainment': { icon: '🎬', color: 'bg-purple-500', badgeBg: 'bg-purple-50', badgeText: 'text-purple-700' },
+            'Shopping': { icon: '🛍️', color: 'bg-pink-500', badgeBg: 'bg-pink-50', badgeText: 'text-pink-700' },
+            'Health & Fitness': { icon: '💪', color: 'bg-emerald-500', badgeBg: 'bg-emerald-50', badgeText: 'text-emerald-700' },
+            'Other': { icon: '📦', color: 'bg-slate-500', badgeBg: 'bg-slate-100', badgeText: 'text-slate-700' }
+        };
+
+        // =====================================================================
+        // 2. APPLICATION STATE
+        // =====================================================================
+        let state = {
+            expenses: [],
+            monthlyBudget: 2500.00,
+            selectedCategory: 'All',
+            searchQuery: '',
+            sortBy: 'date-desc',
+            editingId: null
+        };
+
+        // =====================================================================
+        // 3. DOM ELEMENT REFERENCES
+        // =====================================================================
+        const dom = {
+            // Budget Elements
+            monthlyBudgetDisplay: document.getElementById('monthlyBudgetDisplay'),
+            budgetDisplayWrapper: document.getElementById('budgetDisplayWrapper'),
+            editBudgetBtn: document.getElementById('editBudgetBtn'),
+            budgetEditForm: document.getElementById('budgetEditForm'),
+            monthlyBudgetInput: document.getElementById('monthlyBudgetInput'),
+            cancelBudgetEditBtn: document.getElementById('cancelBudgetEditBtn'),
+
+            // Summary Elements
+            totalExpensesDisplay: document.getElementById('totalExpensesDisplay'),
+            transactionCountDisplay: document.getElementById('transactionCountDisplay'),
+            budgetPercentageBadge: document.getElementById('budgetPercentageBadge'),
+            remainingBalanceDisplay: document.getElementById('remainingBalanceDisplay'),
+            balanceIconContainer: document.getElementById('balanceIconContainer'),
+            budgetProgressBar: document.getElementById('budgetProgressBar'),
+            budgetStatusText: document.getElementById('budgetStatusText'),
+
+            // Form Elements
+            formHeading: document.getElementById('formHeading'),
+            editModeBadge: document.getElementById('editModeBadge'),
+            expenseForm: document.getElementById('expenseForm'),
+            expenseIdInput: document.getElementById('expenseIdInput'),
+            expenseNameInput: document.getElementById('expenseNameInput'),
+            expenseAmountInput: document.getElementById('expenseAmountInput'),
+            expenseDateInput: document.getElementById('expenseDateInput'),
+            expenseCategoryInput: document.getElementById('expenseCategoryInput'),
+            submitBtnText: document.getElementById('submitBtnText'),
+            cancelEditBtn: document.getElementById('cancelEditBtn'),
+
+            // Breakdown & Filter Elements
+            categoryBreakdownContainer: document.getElementById('categoryBreakdownContainer'),
+            categoryFilterPills: document.getElementById('categoryFilterPills'),
+            searchExpenseInput: document.getElementById('searchExpenseInput'),
+            sortExpensesSelect: document.getElementById('sortExpensesSelect'),
+            filteredSummaryStrip: document.getElementById('filteredSummaryStrip'),
+            filteredCountText: document.getElementById('filteredCountText'),
+            filteredSubtotalText: document.getElementById('filteredSubtotalText'),
+            expenseListContainer: document.getElementById('expenseListContainer'),
+
+            // Header & Utility Buttons
+            seedDataBtn: document.getElementById('seedDataBtn'),
+            clearAllBtn: document.getElementById('clearAllBtn'),
+            toastContainer: document.getElementById('toastContainer'),
+            confirmModal: document.getElementById('confirmModal'),
+            confirmTitle: document.getElementById('confirmTitle'),
+            confirmMessage: document.getElementById('confirmMessage'),
+            confirmCancelBtn: document.getElementById('confirmCancelBtn'),
+            confirmProceedBtn: document.getElementById('confirmProceedBtn'),
+            currentYear: document.getElementById('currentYear')
+        };
+
+        // =====================================================================
+        // 4. HELPER & FORMATTING FUNCTIONS
+        // =====================================================================
+
+        /**
+         * Formats a numeric value as US Currency ($1,234.56)
+         */
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD'
+            }).format(amount);
+        }
+
+        /**
+         * Formats an ISO date string (YYYY-MM-DD) into a readable format (e.g., Dec 2, 2026)
+         */
+        function formatDate(dateString) {
+            if (!dateString) return '';
+            const [year, month, day] = dateString.split('-').map(Number);
+            const dateObj = new Date(year, month - 1, day);
+            return dateObj.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric'
+            });
+        }
+
+        /**
+         * Returns today's date in YYYY-MM-DD format for the date input default
+         */
+        function getTodayISO() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        /**
+         * Displays a sleek non-blocking toast notification
+         */
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            const bgColor = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-slate-800' : 'bg-emerald-600';
+            
+            toast.className = `${bgColor} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `
+                <span>${type === 'error' ? '⚠️' : type === 'info' ? 'ℹ️' : '✅'}</span>
+                <span>${message}</span>
+            `;
+
+            dom.toastContainer.appendChild(toast);
+
+            // Animate in
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            // Remove after 3 seconds
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /**
+         * Custom Promise-based confirmation modal (replaces native confirm())
+         */
+        function showConfirmDialog(title, message) {
+            return new Promise((resolve) => {
+                dom.confirmTitle.textContent = title;
+                dom.confirmMessage.textContent = message;
+                dom.confirmModal.classList.remove('hidden');
+                dom.confirmModal.classList.add('flex');
+
+                const cleanup = (result) => {
+                    dom.confirmModal.classList.add('hidden');
+                    dom.confirmModal.classList.remove('flex');
+                    dom.confirmProceedBtn.removeEventListener('click', onConfirm);
+                    dom.confirmCancelBtn.removeEventListener('click', onCancel);
+                    resolve(result);
+                };
+
+                const onConfirm = () => cleanup(true);
+                const onCancel = () => cleanup(false);
+
+                dom.confirmProceedBtn.addEventListener('click', onConfirm);
+                dom.confirmCancelBtn.addEventListener('click', onCancel);
+            });
+        }
+
+        // =====================================================================
+        // 5. LOCALSTORAGE PERSISTENCE
+        // =====================================================================
+
+        /**
+         * Loads saved expenses and monthly budget from localStorage
+         */
+        function loadFromLocalStorage() {
+            try {
+                const savedExpenses = localStorage.getItem(STORAGE_KEYS.EXPENSES);
+                const savedBudget = localStorage.getItem(STORAGE_KEYS.BUDGET);
+
+                if (savedExpenses) {
+                    state.expenses = JSON.parse(savedExpenses);
+                } else {
+                    // Populate initial sample data on first visit so user sees a rich dashboard immediately
+                    state.expenses = getSampleExpenses();
+                    saveExpensesToLocalStorage();
+                }
+
+                if (savedBudget !== null && !isNaN(parseFloat(savedBudget))) {
+                    state.monthlyBudget = parseFloat(savedBudget);
+                } else {
+                    saveBudgetToLocalStorage();
+                }
+            } catch (error) {
+                console.error('Error loading from localStorage:', error);
+                showToast('Could not load saved data from browser storage.', 'error');
+            }
+        }
+
+        /**
+         * Saves the current expenses array to localStorage
+         */
+        function saveExpensesToLocalStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(state.expenses));
+            } catch (error) {
+                console.error('Error saving expenses:', error);
+                showToast('Failed to save expenses locally.', 'error');
+            }
+        }
+
+        /**
+         * Saves the monthly budget value to localStorage
+         */
+        function saveBudgetToLocalStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.BUDGET, state.monthlyBudget.toString());
+            } catch (error) {
+                console.error('Error saving budget:', error);
+            }
+        }
+
+        /**
+         * Generates realistic sample expenses for first-time users or demo reset
+         */
+        function getSampleExpenses() {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+
+            return [
+                { id: 'exp-1', name: 'Monthly Apartment Rent', amount: 1150.00, category: 'Housing & Utilities', date: `${year}-${month}-01` },
+                { id: 'exp-2', name: 'Trader Joe’s Weekly Groceries', amount: 94.50, category: 'Food & Dining', date: `${year}-${month}-03` },
+                { id: 'exp-3', name: 'Shell Gas Station Refill', amount: 48.20, category: 'Transportation', date: `${year}-${month}-05` },
+                { id: 'exp-4', name: 'Gym & Fitness Membership', amount: 45.00, category: 'Health & Fitness', date: `${year}-${month}-07` },
+                { id: 'exp-5', name: 'IMAX Movie & Dinner', amount: 68.00, category: 'Entertainment', date: `${year}-${month}-10` }
+            ];
+        }
+
+        // =====================================================================
+        // 6. CORE EXPENSE & BUDGET OPERATIONS (CRUD)
+        // =====================================================================
+
+        /**
+         * Handles adding a new expense or updating an existing one
+         */
+        function handleExpenseFormSubmit(event) {
+            event.preventDefault();
+
+            const name = dom.expenseNameInput.value.trim();
+            const amount = parseFloat(dom.expenseAmountInput.value);
+            const date = dom.expenseDateInput.value;
+            const category = dom.expenseCategoryInput.value;
+
+            // Validation checks
+            if (!name || isNaN(amount) || amount <= 0 || !date || !category) {
+                showToast('Please enter valid expense details.', 'error');
+                return;
+            }
+
+            if (state.editingId) {
+                // Update existing expense
+                const index = state.expenses.findIndex(item => item.id === state.editingId);
+                if (index !== -1) {
+                    state.expenses[index] = {
+                        ...state.expenses[index],
+                        name,
+                        amount,
+                        date,
+                        category
+                    };
+                    showToast('Expense updated successfully!');
+                }
+                exitEditMode();
+            } else {
+                // Create new expense object
+                const newExpense = {
+                    id: 'exp-' + Date.now(),
+                    name,
+                    amount,
+                    date,
+                    category
+                };
+                state.expenses.unshift(newExpense);
+                showToast('New expense added!');
+                dom.expenseForm.reset();
+                dom.expenseDateInput.value = getTodayISO();
+            }
+
+            saveExpensesToLocalStorage();
+            renderApp();
+        }
+
+        /**
+         * Populates the form with an existing expense's data for editing
+         */
+        function startEditExpense(id) {
+            const expense = state.expenses.find(item => item.id === id);
+            if (!expense) return;
+
+            state.editingId = id;
+            dom.expenseIdInput.value = expense.id;
+            dom.expenseNameInput.value = expense.name;
+            dom.expenseAmountInput.value = expense.amount.toFixed(2);
+            dom.expenseDateInput.value = expense.date;
+            dom.expenseCategoryInput.value = expense.category;
+
+            // Update UI cues to indicate Editing Mode
+            dom.formHeading.textContent = 'Edit Expense';
+            dom.editModeBadge.classList.remove('hidden');
+            dom.submitBtnText.textContent = 'Update Expense';
+            dom.cancelEditBtn.classList.remove('hidden');
+
+            // Smooth scroll to form on smaller screens
+            dom.expenseForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            dom.expenseNameInput.focus();
+        }
+
+        /**
+         * Resets the form back to "Add New Expense" mode
+         */
+        function exitEditMode() {
+            state.editingId = null;
+            dom.expenseForm.reset();
+            dom.expenseIdInput.value = '';
+            dom.expenseDateInput.value = getTodayISO();
+
+            dom.formHeading.textContent = 'Add New Expense';
+            dom.editModeBadge.classList.add('hidden');
+            dom.submitBtnText.textContent = 'Add Expense';
+            dom.cancelEditBtn.classList.add('hidden');
+        }
+
+        /**
+         * Deletes an expense after user confirmation
+         */
+        async function deleteExpense(id) {
+            const expense = state.expenses.find(item => item.id === id);
+            if (!expense) return;
+
+            const confirmed = await showConfirmDialog(
+                'Delete Expense',
+                `Are you sure you want to delete "${expense.name}" (${formatCurrency(expense.amount)})?`
+            );
+
+            if (!confirmed) return;
+
+            // If deleting the item currently being edited, reset the form
+            if (state.editingId === id) {
+                exitEditMode();
+            }
+
+            state.expenses = state.expenses.filter(item => item.id !== id);
+            saveExpensesToLocalStorage();
+            renderApp();
+            showToast('Expense deleted.', 'info');
+        }
+
+        // =====================================================================
+        // 7. UI RENDERING FUNCTIONS
+        // =====================================================================
+
+        /**
+         * Master render function that updates all dashboard sections
+         */
+        function renderApp() {
+            renderSummaryCards();
+            renderCategoryBreakdown();
+            renderCategoryFilterPills();
+            renderExpenseList();
+        }
+
+        /**
+         * Renders Monthly Budget, Total Spent, Remaining Balance & Progress Bar
+         */
+        function renderSummaryCards() {
+            const totalSpent = state.expenses.reduce((sum, item) => sum + item.amount, 0);
+            const remaining = state.monthlyBudget - totalSpent;
+            const percentageUsed = state.monthlyBudget > 0 ? (totalSpent / state.monthlyBudget) * 100 : (totalSpent > 0 ? 100 : 0);
+            const clampedPercentage = Math.min(percentageUsed, 100);
+
+            // Update Text Displays
+            dom.monthlyBudgetDisplay.textContent = formatCurrency(state.monthlyBudget);
+            dom.totalExpensesDisplay.textContent = formatCurrency(totalSpent);
+            dom.transactionCountDisplay.textContent = state.expenses.length;
+            dom.budgetPercentageBadge.textContent = `${percentageUsed.toFixed(1)}% used`;
+            dom.remainingBalanceDisplay.textContent = formatCurrency(remaining);
+
+            // Update Progress Bar & Color Coding based on budget health
+            dom.budgetProgressBar.style.width = `${clampedPercentage}%`;
+
+            if (remaining < 0) {
+                // Over Budget (Red)
+                dom.remainingBalanceDisplay.className = 'mt-2 text-3xl font-bold text-rose-600 tracking-tight';
+                dom.balanceIconContainer.className = 'p-3 bg-rose-50 text-rose-600 rounded-xl transition-colors';
+                dom.budgetProgressBar.className = 'bg-rose-500 h-2.5 rounded-full transition-all duration-500 ease-out';
+                dom.budgetStatusText.innerHTML = `<span class="text-rose-600 font-semibold">Over budget by ${formatCurrency(Math.abs(remaining))}!</span>`;
+            } else if (percentageUsed >= 80) {
+                // Approaching Limit (Amber)
+                dom.remainingBalanceDisplay.className = 'mt-2 text-3xl font-bold text-amber-600 tracking-tight';
+                dom.balanceIconContainer.className = 'p-3 bg-amber-50 text-amber-600 rounded-xl transition-colors';
+                dom.budgetProgressBar.className = 'bg-amber-500 h-2.5 rounded-full transition-all duration-500 ease-out';
+                dom.budgetStatusText.textContent = 'Caution: You have used over 80% of your budget.';
+            } else {
+                // Healthy Budget (Emerald)
+                dom.remainingBalanceDisplay.className = 'mt-2 text-3xl font-bold text-emerald-600 tracking-tight';
+                dom.balanceIconContainer.className = 'p-3 bg-emerald-50 text-emerald-600 rounded-xl transition-colors';
+                dom.budgetProgressBar.className = 'bg-emerald-500 h-2.5 rounded-full transition-all duration-500 ease-out';
+                dom.budgetStatusText.textContent = 'You are well within your monthly budget.';
+            }
+        }
+
+        /**
+         * Renders the Category Spending Breakdown with percentages & visual bars
+         */
+        function renderCategoryBreakdown() {
+            const totalSpent = state.expenses.reduce((sum, item) => sum + item.amount, 0);
+
+            if (state.expenses.length === 0 || totalSpent === 0) {
+                dom.categoryBreakdownContainer.innerHTML = `
+                    <div class="text-center py-6 text-slate-400 text-xs">
+                        Add expenses to view your category spending breakdown.
+                    </div>
+                `;
+                return;
+            }
+
+            // Calculate totals per category
+            const categoryTotals = {};
+            Object.keys(CATEGORIES).forEach(cat => categoryTotals[cat] = 0);
+
+            state.expenses.forEach(item => {
+                if (categoryTotals[item.category] !== undefined) {
+                    categoryTotals[item.category] += item.amount;
+                } else {
+                    categoryTotals['Other'] += item.amount;
+                }
+            });
+
+            // Sort categories from highest spend to lowest spend, excluding $0 categories
+            const sortedCategories = Object.entries(categoryTotals)
+                .filter(([, amount]) => amount > 0)
+                .sort((a, b) => b[1] - a[1]);
+
+            dom.categoryBreakdownContainer.innerHTML = sortedCategories.map(([category, amount]) => {
+                const percent = ((amount / totalSpent) * 100).toFixed(1);
+                const meta = CATEGORIES[category] || CATEGORIES['Other'];
+
+                return `
+                    <div class="group cursor-pointer" onclick="selectCategoryFilter('${category}')" title="Click to filter by ${category}">
+                        <div class="flex items-center justify-between text-xs mb-1.5">
+                            <span class="font-semibold text-slate-700 group-hover:text-brand-600 transition-colors flex items-center gap-1.5">
+                                <span>${meta.icon}</span>
+                                <span>${category}</span>
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-900">${formatCurrency(amount)}</span>
+                                <span class="text-slate-400 w-11 text-right">(${percent}%)</span>
+                            </div>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                            <div class="${meta.color} h-2 rounded-full transition-all duration-500" style="width: ${percent}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Renders interactive filter pills for each category
+         */
+        function renderCategoryFilterPills() {
+            const allCategories = ['All', ...Object.keys(CATEGORIES)];
+
+            dom.categoryFilterPills.innerHTML = allCategories.map(cat => {
+                const isSelected = state.selectedCategory === cat;
+                const count = cat === 'All'
+                    ? state.expenses.length
+                    : state.expenses.filter(item => item.category === cat).length;
+
+                const icon = cat === 'All' ? '📊' : CATEGORIES[cat].icon;
+                const activeClasses = isSelected
+                    ? 'bg-brand-600 text-white shadow-sm border-brand-600'
+                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200';
+
+                return `
+                    <button type="button"
+                        onclick="selectCategoryFilter('${cat}')"
+                        class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${activeClasses}">
+                        <span>${icon}</span>
+                        <span>${cat}</span>
+                        <span class="px-1.5 py-0.2 rounded-full text-[10px] ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600'}">
+                            ${count}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Updates the active category filter and re-renders the list
+         */
+        window.selectCategoryFilter = function(category) {
+            state.selectedCategory = category;
+            renderCategoryFilterPills();
+            renderExpenseList();
+        };
+
+        /**
+         * Filters, sorts, and renders the expense transaction items
+         */
+        function renderExpenseList() {
+            // 1. Filter by Category & Search Query
+            let filtered = state.expenses.filter(item => {
+                const matchesCategory = state.selectedCategory === 'All' || item.category === state.selectedCategory;
+                const matchesSearch = item.name.toLowerCase().includes(state.searchQuery.toLowerCase());
+                return matchesCategory && matchesSearch;
+            });
+
+            // 2. Sort results
+            filtered.sort((a, b) => {
+                switch (state.sortBy) {
+                    case 'date-asc':
+                        return a.date.localeCompare(b.date);
+                    case 'amount-desc':
+                        return b.amount - a.amount;
+                    case 'amount-asc':
+                        return a.amount - b.amount;
+                    case 'date-desc':
+                    default:
+                        return b.date.localeCompare(a.date);
+                }
+            });
+
+            // 3. Update Filtered Subtotal Strip (shown when filtering or searching)
+            if (state.selectedCategory !== 'All' || state.searchQuery.trim() !== '') {
+                const subtotal = filtered.reduce((sum, item) => sum + item.amount, 0);
+                dom.filteredSummaryStrip.classList.remove('hidden');
+                dom.filteredCountText.textContent = filtered.length;
+                dom.filteredSubtotalText.textContent = formatCurrency(subtotal);
+            } else {
+                dom.filteredSummaryStrip.classList.add('hidden');
+            }
+
+            // 4. Empty State Handling
+            if (filtered.length === 0) {
+                dom.expenseListContainer.innerHTML = `
+                    <div class="py-12 text-center">
+                        <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-slate-100 text-slate-400 mb-3">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                            </svg>
+                        </div>
+                        <h3 class="text-sm font-semibold text-slate-800">No expenses found</h3>
+                        <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                            ${state.expenses.length === 0 
+                                ? 'Start tracking your finances by adding your first expense on the left.' 
+                                : 'No expenses match your current category or search filter.'}
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            // 5. Render Expense Rows
+            dom.expenseListContainer.innerHTML = filtered.map(expense => {
+                const meta = CATEGORIES[expense.category] || CATEGORIES['Other'];
+                const isBeingEdited = state.editingId === expense.id;
+
+                return `
+                    <div class="py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 transition-colors hover:bg-slate-50/90 ${isBeingEdited ? 'bg-amber-50/60 ring-1 ring-amber-300' : ''}">
+                        <!-- Left: Category Icon + Name & Metadata -->
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-xl ${meta.badgeBg} flex items-center justify-center text-lg shrink-0">
+                                ${meta.icon}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-900 truncate">${escapeHTML(expense.name)}</p>
+                                <div class="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-slate-500">
+                                    <span class="font-medium ${meta.badgeText}">${expense.category}</span>
+                                    <span>•</span>
+                                    <span>${formatDate(expense.date)}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Amount & Action Buttons (Edit / Delete) -->
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="text-sm sm:text-base font-bold text-slate-900">
+                                ${formatCurrency(expense.amount)}
+                            </span>
+
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="startEditExpense('${expense.id}')" class="p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors cursor-pointer" title="Edit expense" aria-label="Edit ${escapeHTML(expense.name)}">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="deleteExpense('${expense.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer" title="Delete expense" aria-label="Delete ${escapeHTML(expense.name)}">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Escapes HTML special characters to prevent XSS in user-entered expense names
+         */
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // =====================================================================
+        // 8. EVENT LISTENERS & INITIALIZATION
+        // =====================================================================
+        function initEventListeners() {
+            // Expense Form Submit (Add / Edit)
+            dom.expenseForm.addEventListener('submit', handleExpenseFormSubmit);
+
+            // Cancel Edit Mode
+            dom.cancelEditBtn.addEventListener('click', exitEditMode);
+
+            // Budget Inline Editor Toggle
+            dom.editBudgetBtn.addEventListener('click', () => {
+                dom.budgetDisplayWrapper.classList.add('hidden');
+                dom.budgetEditForm.classList.remove('hidden');
+                dom.budgetEditForm.classList.add('flex');
+                dom.monthlyBudgetInput.value = state.monthlyBudget.toFixed(2);
+                dom.monthlyBudgetInput.focus();
+            });
+
+            // Cancel Budget Edit
+            dom.cancelBudgetEditBtn.addEventListener('click', () => {
+                dom.budgetEditForm.classList.add('hidden');
+                dom.budgetEditForm.classList.remove('flex');
+                dom.budgetDisplayWrapper.classList.remove('hidden');
+            });
+
+            // Save New Monthly Budget
+            dom.budgetEditForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const newBudget = parseFloat(dom.monthlyBudgetInput.value);
+                if (isNaN(newBudget) || newBudget < 0) {
+                    showToast('Please enter a valid positive budget amount.', 'error');
+                    return;
+                }
+                state.monthlyBudget = newBudget;
+                saveBudgetToLocalStorage();
+                dom.budgetEditForm.classList.add('hidden');
+                dom.budgetEditForm.classList.remove('flex');
+                dom.budgetDisplayWrapper.classList.remove('hidden');
+                renderSummaryCards();
+                showToast('Monthly budget updated!');
+            });
+
+            // Search Input Live Filter
+            dom.searchExpenseInput.addEventListener('input', (e) => {
+                state.searchQuery = e.target.value;
+                renderExpenseList();
+            });
+
+            // Sort Dropdown Change
+            dom.sortExpensesSelect.addEventListener('change', (e) => {
+                state.sortBy = e.target.value;
+                renderExpenseList();
+            });
+
+            // Load Sample Data Button
+            dom.seedDataBtn.addEventListener('click', async () => {
+                const confirmed = await showConfirmDialog(
+                    'Load Sample Data',
+                    'This will replace your current expense list with sample transactions. Continue?'
+                );
+                if (!confirmed) return;
+
+                exitEditMode();
+                state.expenses = getSampleExpenses();
+                state.selectedCategory = 'All';
+                saveExpensesToLocalStorage();
+                renderApp();
+                showToast('Sample expenses loaded!');
+            });
+
+            // Clear All Expenses Button
+            dom.clearAllBtn.addEventListener('click', async () => {
+                if (state.expenses.length === 0) {
+                    showToast('Your expense list is already empty.', 'info');
+                    return;
+                }
+                const confirmed = await showConfirmDialog(
+                    'Reset All Expenses',
+                    'Are you sure you want to permanently delete all logged expenses? This cannot be undone.'
+                );
+                if (!confirmed) return;
+
+                exitEditMode();
+                state.expenses = [];
+                state.selectedCategory = 'All';
+                saveExpensesToLocalStorage();
+                renderApp();
+                showToast('All expenses cleared.', 'info');
+            });
+        }
+
+        // Expose edit and delete handlers globally for inline onclick attributes
+        window.startEditExpense = startEditExpense;
+        window.deleteExpense = deleteExpense;
+
+        // Bootstrap Application on DOM Ready
+        document.addEventListener('DOMContentLoaded', () => {
+            dom.currentYear.textContent = new Date().getFullYear();
+            dom.expenseDateInput.value = getTodayISO();
+            loadFromLocalStorage();
+            initEventListeners();
+            renderApp();
+        });
+    </script>
+</body>
+</html>

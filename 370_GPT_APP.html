@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campus Study Planner</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --ink: #1c2939; --muted: #5c697a; --blue: #315bce; --line: #dce3ed; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #f1f5fa; }
+  main { max-width: 1000px; padding: 32px 20px; margin: auto; }
+  header { margin-bottom: 24px; }
+  h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); letter-spacing: -1.4px; }
+  h2 { margin: 0 0 14px; font-size: 20px; }
+  p { margin: 5px 0; color: var(--muted); }
+  .eyebrow { color: var(--blue); font-size: 12px; font-weight: 750; letter-spacing: 1.4px; text-transform: uppercase; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat, .panel { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .stat span { color: var(--muted); font-size: 14px; }
+  .stat strong { display: block; font-size: 30px; margin-top: 3px; }
+  .panel { margin-bottom: 16px; }
+  .form-grid { display: grid; grid-template-columns: 2fr 1.3fr 1.2fr 1fr; gap: 12px; }
+  label { display: block; font-size: 13px; font-weight: 650; }
+  input, select { display: block; width: 100%; margin-top: 5px; padding: 10px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; color: var(--ink); font: inherit; }
+  button { font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; background: white; color: var(--ink); }
+  button:hover { background: #eef3ff; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .primary { background: var(--blue); border-color: var(--blue); color: white; }
+  .primary:hover { background: #2449b5; }
+  .form-actions { display: flex; align-items: center; gap: 10px; margin-top: 15px; }
+  .list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .list-head h2 { margin: 0; }
+  .filters { display: flex; gap: 10px; }
+  .filters select { margin-top: 0; }
+  .task { padding: 16px 0; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; }
+  .task:last-child { border-bottom: 0; padding-bottom: 0; }
+  .task input { width: 20px; height: 20px; margin: 0; accent-color: var(--blue); cursor: pointer; flex-shrink: 0; }
+  .task-info { flex: 1; min-width: 0; }
+  .task-name { font-weight: 700; overflow-wrap: anywhere; }
+  .task.done .task-name { text-decoration: line-through; color: var(--muted); }
+  .details { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 650; padding: 3px 8px; border-radius: 12px; background: #edf1f6; }
+  .high { background: #fce8e7; color: #9b2d2b; } .medium { background: #fff0cf; color: #865b13; } .low { background: #e5f4ea; color: #24633a; }
+  .overdue { color: #ad2828; font-weight: 650; }
+  .actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .delete { color: #a32424; }
+  .empty { text-align: center; padding: 32px 12px; }
+  .progress { height: 9px; background: #e5ebf5; border-radius: 20px; overflow: hidden; margin-top: 10px; }
+  .progress div { background: var(--blue); height: 100%; width: 0; transition: width .2s; }
+  footer { font-size: 12px; color: var(--muted); text-align: center; }
+  #message { font-size: 13px; color: var(--muted); }
+  [hidden] { display: none !important; }
+  @media (max-width: 650px) { main { padding: 20px 12px; } .form-grid { grid-template-columns: 1fr 1fr; } .stat, .panel { padding: 14px; } .stat strong { font-size: 24px; } .task { flex-wrap: wrap; } .actions { margin-left: 32px; } .filters { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Software engineering / student utility</div>
+    <h1>Campus Study Planner</h1>
+    <p>Organize assignments, track deadlines and see your progress.</p>
+  </header>
+  <section class="stats" aria-label="Assignment statistics">
+    <div class="stat"><span>Total tasks</span><strong id="total">0</strong></div>
+    <div class="stat"><span>Completed</span><strong id="completed">0</strong></div>
+    <div class="stat"><span>Overdue</span><strong id="overdue">0</strong></div>
+  </section>
+  <section class="panel">
+    <h2 id="formTitle">Add an assignment</h2>
+    <form id="taskForm">
+      <div class="form-grid">
+        <label>Assignment<input id="name" required maxlength="100" placeholder="e.g. Database homework"></label>
+        <label>Course<input id="course" required maxlength="60" placeholder="e.g. CS 331"></label>
+        <label>Due date<input id="date" type="date" required></label>
+        <label>Priority<select id="priority"><option>Low</option><option selected>Medium</option><option>High</option></select></label>
+      </div>
+      <div class="form-actions"><button type="submit" class="primary" id="save">Add assignment</button><button type="button" id="cancel" hidden>Cancel edit</button><span id="message" role="status"></span></div>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="list-head">
+      <h2>My assignments</h2>
+      <div class="filters">
+        <select id="filter" aria-label="Filter assignments"><option value="all">All tasks</option><option value="pending">Pending</option><option value="done">Completed</option><option value="overdue">Overdue</option></select>
+        <select id="sort" aria-label="Sort assignments"><option value="date">Due date</option><option value="priority">Priority</option><option value="course">Course</option></select>
+      </div>
+    </div>
+    <div id="taskList"></div>
+  </section>
+  <section class="panel">
+    <h2>Overall progress</h2><p id="progressLabel">0% completed</p>
+    <div class="progress" role="progressbar" aria-label="Assignment completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressBar"></div></div>
+  </section>
+  <footer>Gursimarjot Madhre &middot; Software Engineering &middot; Created using ChatGPT</footer>
+</main>
+<script>
+  const STORAGE_KEY = 'campus-study-planner-v1';
+  const $ = id => document.getElementById(id);
+  let tasks = [];
+  let editingId = null;
+
+  // Load saved assignments when the page opens.
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    if (Array.isArray(saved)) tasks = saved.filter(t => t && typeof t.id === 'string' && typeof t.name === 'string' && typeof t.course === 'string' && typeof t.date === 'string' && ['Low', 'Medium', 'High'].includes(t.priority));
+  } catch (error) { console.warn('Could not load saved assignments:', error); }
+
+  function persist() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); return true; }
+    catch (error) { $('message').textContent = 'Changes could not be saved to this browser.'; return false; }
+  }
+
+  // Build today's date in local time, not UTC, for accurate deadline checks.
+  function today() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function isOverdue(task) { return !task.done && task.date < today(); }
+  function formatDate(date) { return new Date(date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function resetForm() {
+    editingId = null;
+    $('taskForm').reset();
+    $('formTitle').textContent = 'Add an assignment';
+    $('save').textContent = 'Add assignment';
+    $('cancel').hidden = true;
+  }
+
+  // The same form handles both adding new assignments and editing existing ones.
+  $('taskForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const name = $('name').value.trim();
+    const course = $('course').value.trim();
+    if (!name || !course || !$('date').value) { $('message').textContent = 'Please fill in all fields.'; return; }
+    const fields = { name, course, date: $('date').value, priority: $('priority').value };
+    const wasEditing = editingId !== null;
+    if (wasEditing) {
+      tasks = tasks.map(t => t.id === editingId ? { ...t, ...fields } : t);
+    } else {
+      tasks.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2), ...fields, done: false });
+    }
+    resetForm();
+    $('message').textContent = wasEditing ? 'Assignment updated.' : 'Assignment added.';
+    persist();
+    render();
+  });
+  $('cancel').addEventListener('click', () => { resetForm(); $('message').textContent = ''; });
+  $('filter').addEventListener('change', render);
+  $('sort').addEventListener('change', render);
+
+  function editTask(task) {
+    editingId = task.id;
+    $('name').value = task.name;
+    $('course').value = task.course;
+    $('date').value = task.date;
+    $('priority').value = task.priority;
+    $('formTitle').textContent = 'Edit assignment';
+    $('save').textContent = 'Save changes';
+    $('cancel').hidden = false;
+    $('message').textContent = '';
+    $('name').focus();
+  }
+  function deleteTask(task) {
+    if (!confirm(`Delete "${task.name}"?`)) return;
+    tasks = tasks.filter(t => t.id !== task.id);
+    if (editingId === task.id) resetForm();
+    $('message').textContent = 'Assignment deleted.';
+    persist(); render();
+  }
+
+  // Create text safely rather than inserting user input as HTML.
+  function element(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  function render() {
+    const completed = tasks.filter(t => t.done).length;
+    const percent = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
+    $('total').textContent = tasks.length;
+    $('completed').textContent = completed;
+    $('overdue').textContent = tasks.filter(isOverdue).length;
+    $('progressLabel').textContent = `${percent}% completed (${completed} of ${tasks.length})`;
+    $('progressBar').style.width = percent + '%';
+    $('progressBar').parentElement.setAttribute('aria-valuenow', percent);
+
+    const filter = $('filter').value;
+    const visible = tasks.filter(t => filter === 'all' || (filter === 'pending' && !t.done) || (filter === 'done' && t.done) || (filter === 'overdue' && isOverdue(t)));
+    const priorities = { High: 3, Medium: 2, Low: 1 };
+    visible.sort((a, b) => {
+      if ($('sort').value === 'priority') return priorities[b.priority] - priorities[a.priority] || a.date.localeCompare(b.date);
+      if ($('sort').value === 'course') return a.course.localeCompare(b.course) || a.date.localeCompare(b.date);
+      return a.date.localeCompare(b.date);
+    });
+    const list = $('taskList');
+    list.replaceChildren();
+    if (!visible.length) { list.append(element('p', 'empty', tasks.length ? 'No assignments match this filter.' : 'No assignments yet. Add your first assignment above!')); return; }
+
+    visible.forEach(task => {
+      const row = element('article', 'task' + (task.done ? ' done' : ''));
+      const checkbox = element('input');
+      checkbox.type = 'checkbox'; checkbox.checked = !!task.done;
+      checkbox.setAttribute('aria-label', 'Mark ' + task.name + ' as completed');
+      checkbox.addEventListener('change', () => { task.done = checkbox.checked; $('message').textContent = ''; persist(); render(); });
+      const info = element('div', 'task-info');
+      info.append(element('div', 'task-name', task.name));
+      const details = element('div', 'details', `${task.course} · Due ${formatDate(task.date)}${isOverdue(task) ? ' · ' : ''}`);
+      if (isOverdue(task)) details.append(element('span', 'overdue', 'Overdue'));
+      info.append(details);
+      const badge = element('span', 'tag ' + task.priority.toLowerCase(), task.priority);
+      const actions = element('div', 'actions');
+      const edit = element('button', '', 'Edit'); edit.addEventListener('click', () => editTask(task));
+      const del = element('button', 'delete', 'Delete'); del.addEventListener('click', () => deleteTask(task));
+      actions.append(edit, del);
+      row.append(checkbox, info, badge, actions);
+      list.append(row);
+    });
+  }
+  render();
+  // Refresh overdue counts when the user returns to the page.
+  window.addEventListener('focus', render);
+</script>
+</body>
+</html>
